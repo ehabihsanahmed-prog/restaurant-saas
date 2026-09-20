@@ -44,18 +44,13 @@ export async function updateOrderStatus(
   return error ? 'Could not update that order. Please try again.' : null;
 }
 
-export async function sendKitchenSignInLink(email: string): Promise<string | null> {
+export async function signInStaffWithPassword(email: string, password: string): Promise<string | null> {
   if (!supabase) return 'The kitchen service is not configured yet.';
 
-  const { error } = await supabase.auth.signInWithOtp({
+  const { error } = await supabase.auth.signInWithPassword({
     email,
-    options: { emailRedirectTo: 'restaurant-saas://menu?mode=kitchen' },
+    password,
   });
 
-  if (!error) return null;
-  if (error.message.toLowerCase().includes('rate limit')) {
-    return 'Supabase has temporarily limited sign-in emails for this project. Please wait a while before trying again.';
-  }
-
-  return 'Could not send the sign-in link. Check the email address and try again.';
+  return error ? 'Could not sign in. Check your email and password.' : null;
 }

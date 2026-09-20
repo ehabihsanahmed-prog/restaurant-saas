@@ -40,7 +40,7 @@ New orders appear automatically in the queue once the real-time migration has be
 Before a real staff member can use the queue:
 
 1. Run [`supabase/migrations/20260920_order_updates.sql`](supabase/migrations/20260920_order_updates.sql) in the Supabase SQL Editor.
-2. Have the staff member request and open their emailed sign-in link once. This creates their Supabase Auth account.
+2. Create their password-based Supabase Auth account during restaurant onboarding.
 3. In Supabase SQL Editor, add their account to the restaurant. Replace the email below with the staff email:
 
 ```sql
@@ -53,7 +53,7 @@ where restaurants.name = 'Saffron House';
 
 That is a one-time setup. Afterwards, the staff member can see and update only Saffron House orders.
 
-If Supabase shows an email rate-limit message, wait before requesting another link. The app will display the same reason instead of treating it as an incorrect email address.
+Kitchen and QR-manager sign-ins use email and password. They do not send a magic-link email every time a restaurant employee logs in.
 
 ## Generate a table QR code
 

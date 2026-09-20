@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { getKitchenOrders, sendKitchenSignInLink, updateOrderStatus, type KitchenOrder } from '../lib/kitchen';
+import { getKitchenOrders, signInStaffWithPassword, updateOrderStatus, type KitchenOrder } from '../lib/kitchen';
 import { supabase } from '../lib/supabase';
 
 const nextStatus: Record<KitchenOrder['status'], KitchenOrder['status'] | null> = {
@@ -24,6 +24,7 @@ const actionLabel: Record<KitchenOrder['status'], string> = {
 export function KitchenDashboard() {
   const [isStaff, setIsStaff] = useState(false);
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,11 +65,11 @@ export function KitchenDashboard() {
     };
   }, [isStaff]);
 
-  const requestSignInLink = async () => {
-    if (!email.trim()) return;
-    setMessage('Sending your secure sign-in link…');
-    const error = await sendKitchenSignInLink(email.trim());
-    setMessage(error ?? 'Check your inbox and open the sign-in link on this device.');
+  const signIn = async () => {
+    if (!email.trim() || !password) return;
+    setMessage('Signing in…');
+    const error = await signInStaffWithPassword(email.trim(), password);
+    setMessage(error);
   };
 
   const advanceOrder = async (order: KitchenOrder) => {
@@ -87,7 +88,7 @@ export function KitchenDashboard() {
       <View style={styles.loginScreen}>
         <Text style={styles.kicker}>SAFFRON HOUSE</Text>
         <Text style={styles.loginTitle}>Kitchen sign in</Text>
-        <Text style={styles.loginText}>Use a staff email to open the secure kitchen order queue.</Text>
+        <Text style={styles.loginText}>Use your restaurant staff email and password to open the secure kitchen order queue.</Text>
         <TextInput
           autoCapitalize="none"
           autoComplete="email"
@@ -98,9 +99,19 @@ export function KitchenDashboard() {
           style={styles.input}
           value={email}
         />
-        <Pressable style={styles.primaryButton} onPress={requestSignInLink}>
-          <Text style={styles.primaryButtonText}>Email me a sign-in link</Text>
+        <TextInput
+          autoComplete="current-password"
+          onChangeText={setPassword}
+          placeholder="Password"
+          placeholderTextColor="#8A918D"
+          secureTextEntry
+          style={styles.input}
+          value={password}
+        />
+        <Pressable style={styles.primaryButton} onPress={signIn}>
+          <Text style={styles.primaryButtonText}>Sign in to kitchen</Text>
         </Pressable>
+        <Text style={styles.helpText}>Your first owner account is created during restaurant onboarding. Staff sign-ins do not send an email every time.</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
       </View>
     );
@@ -160,4 +171,5 @@ const styles = StyleSheet.create({
   primaryButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 13, marginTop: 12, paddingVertical: 15 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   message: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 16, textAlign: 'center' },
+  helpText: { color: '#8A7566', fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
 });

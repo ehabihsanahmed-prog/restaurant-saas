@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import QRCode from 'qrcode';
-import { sendKitchenSignInLink } from '../lib/kitchen';
+import { signInStaffWithPassword } from '../lib/kitchen';
 import { supabase } from '../lib/supabase';
 import { getRestaurantTables, type RestaurantTable } from '../lib/tables';
 
 export function TableQrManager() {
   const [isStaff, setIsStaff] = useState(false);
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
@@ -37,11 +38,11 @@ export function TableQrManager() {
       .catch(() => setQrImage(null));
   }, [selectedTable]);
 
-  const requestSignInLink = async () => {
-    if (!email.trim()) return;
-    setMessage('Sending your secure sign-in link…');
-    const error = await sendKitchenSignInLink(email.trim());
-    setMessage(error ?? 'Check your inbox and open the sign-in link on this device.');
+  const signIn = async () => {
+    if (!email.trim() || !password) return;
+    setMessage('Signing in…');
+    const error = await signInStaffWithPassword(email.trim(), password);
+    setMessage(error);
   };
 
   if (!isStaff) {
@@ -49,9 +50,11 @@ export function TableQrManager() {
       <View style={styles.loginScreen}>
         <Text style={styles.kicker}>RESTAURANT TOOLS</Text>
         <Text style={styles.title}>Table QR manager</Text>
-        <Text style={styles.loginText}>Sign in as restaurant staff to create distinct QR codes for each table.</Text>
+        <Text style={styles.loginText}>Sign in with your restaurant staff email and password to create distinct QR codes for each table.</Text>
         <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="staff@restaurant.com" placeholderTextColor="#8A918D" style={styles.input} value={email} />
-        <Pressable style={styles.primaryButton} onPress={requestSignInLink}><Text style={styles.primaryButtonText}>Email me a sign-in link</Text></Pressable>
+        <TextInput autoComplete="current-password" onChangeText={setPassword} placeholder="Password" placeholderTextColor="#8A918D" secureTextEntry style={styles.input} value={password} />
+        <Pressable style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryButtonText}>Sign in to manage QR codes</Text></Pressable>
+        <Text style={styles.helpText}>Your owner account is created during restaurant onboarding. Normal staff sign-in does not rely on email links.</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
       </View>
     );
@@ -94,6 +97,7 @@ const styles = StyleSheet.create({
   primaryButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 13, marginTop: 12, paddingVertical: 15 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   message: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 16, textAlign: 'center' },
+  helpText: { color: '#8A7566', fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
   loader: { marginTop: 32 },
   empty: { color: '#706861', fontSize: 15, marginTop: 32, textAlign: 'center' },
   tableGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 24 },
