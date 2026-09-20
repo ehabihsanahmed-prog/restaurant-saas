@@ -63,4 +63,4 @@ The current development QR uses the app’s `restaurant-saas://` link. Before pu
 
 ## Manage tables and menu items
 
-Staff open `http://localhost:8081/?mode=manage` to see their order summary, add tables, and add menu items. Adding a table creates a new unique table code automatically; it then appears in the QR manager as its own QR code.
+Staff open `http://localhost:8081/?mode=manage` to see their order summary and recent orders, add tables, and add menu items. Adding a table creates a new unique table code automatically; it then appears in the QR manager as its own QR code.

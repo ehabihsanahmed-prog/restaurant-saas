@@ -4,6 +4,13 @@ import type { RestaurantTable } from './tables';
 
 export type RestaurantProfile = { id: string; name: string };
 export type RestaurantMetrics = { totalOrders: number; activeOrders: number; revenue: number };
+export type RestaurantOrderHistoryItem = {
+  id: string;
+  status: string;
+  total: number;
+  created_at: string;
+  dining_tables: { table_number: string } | null;
+};
 
 export async function getCurrentRestaurant(): Promise<RestaurantProfile | null> {
   if (!supabase) return null;
@@ -40,6 +47,22 @@ export async function getRestaurantMetrics(): Promise<RestaurantMetrics> {
     activeOrders: orders.filter((order) => ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status)).length,
     revenue: orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total), 0),
   };
+}
+
+export async function getRestaurantOrderHistory(): Promise<RestaurantOrderHistoryItem[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, status, total, created_at, dining_tables(table_number)')
+    .order('created_at', { ascending: false })
+    .limit(12);
+  if (error) return [];
+
+  return (data ?? []).map((order) => ({
+    ...order,
+    total: Number(order.total),
+    dining_tables: Array.isArray(order.dining_tables) ? order.dining_tables[0] ?? null : order.dining_tables,
+  })) as RestaurantOrderHistoryItem[];
 }
 
 export async function addRestaurantTable(restaurantId: string, tableNumber: string): Promise<string | null> {

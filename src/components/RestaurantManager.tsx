@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { signInStaffWithPassword } from '../lib/kitchen';
-import { addMenuItem, addRestaurantTable, getCurrentRestaurant, getManagedMenu, getRestaurantMetrics, type RestaurantMetrics, type RestaurantProfile } from '../lib/management';
+import { addMenuItem, addRestaurantTable, getCurrentRestaurant, getManagedMenu, getRestaurantMetrics, getRestaurantOrderHistory, type RestaurantMetrics, type RestaurantOrderHistoryItem, type RestaurantProfile } from '../lib/management';
 import { supabase } from '../lib/supabase';
 import { getRestaurantTables, type RestaurantTable } from '../lib/tables';
 import type { MenuItem } from '../types/restaurant';
@@ -13,6 +13,7 @@ export function RestaurantManager() {
   const [message, setMessage] = useState<string | null>(null);
   const [restaurant, setRestaurant] = useState<RestaurantProfile | null>(null);
   const [metrics, setMetrics] = useState<RestaurantMetrics>({ totalOrders: 0, activeOrders: 0, revenue: 0 });
+  const [recentOrders, setRecentOrders] = useState<RestaurantOrderHistoryItem[]>([]);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [tableNumber, setTableNumber] = useState('');
@@ -24,11 +25,12 @@ export function RestaurantManager() {
 
   const refresh = async () => {
     setIsLoading(true);
-    const [profile, tableRows, menuRows, restaurantMetrics] = await Promise.all([getCurrentRestaurant(), getRestaurantTables(), getManagedMenu(), getRestaurantMetrics()]);
+    const [profile, tableRows, menuRows, restaurantMetrics, orderRows] = await Promise.all([getCurrentRestaurant(), getRestaurantTables(), getManagedMenu(), getRestaurantMetrics(), getRestaurantOrderHistory()]);
     setRestaurant(profile);
     setTables(tableRows);
     setMenu(menuRows);
     setMetrics(restaurantMetrics);
+    setRecentOrders(orderRows);
     setIsLoading(false);
   };
 
@@ -85,6 +87,9 @@ export function RestaurantManager() {
           <View style={styles.metricCard}><Text style={styles.metricNumber}>{metrics.activeOrders}</Text><Text style={styles.metricLabel}>ACTIVE NOW</Text></View>
           <View style={styles.metricCard}><Text style={styles.metricNumber}>Rs. {metrics.revenue}</Text><Text style={styles.metricLabel}>ORDER VALUE</Text></View>
         </View>
+        <View style={styles.section}><Text style={styles.sectionTitle}>Recent orders</Text><Text style={styles.sectionText}>Latest 12 orders for your restaurant</Text>
+          {recentOrders.length === 0 ? <Text style={styles.noOrders}>No customer orders yet.</Text> : recentOrders.map((order) => <View key={order.id} style={styles.orderRow}><View><Text style={styles.orderTable}>Table {order.dining_tables?.table_number ?? '—'}</Text><Text style={styles.orderId}>#{order.id.slice(0, 8).toUpperCase()}</Text></View><View style={styles.orderRight}><Text style={styles.orderStatus}>{order.status}</Text><Text style={styles.orderTotal}>Rs. {order.total}</Text></View></View>)}
+        </View>
         <View style={styles.section}><Text style={styles.sectionTitle}>Tables</Text><Text style={styles.sectionText}>{tables.length} active table{tables.length === 1 ? '' : 's'}</Text>
           <View style={styles.row}><TextInput keyboardType="numbers-and-punctuation" onChangeText={setTableNumber} placeholder="Table number" placeholderTextColor="#8A918D" style={[styles.input, styles.rowInput]} value={tableNumber} /><Pressable style={styles.addButton} onPress={createTable}><Text style={styles.addButtonText}>Add</Text></Pressable></View>
           <View style={styles.chips}>{tables.map((table) => <View key={table.id} style={styles.chip}><Text style={styles.chipText}>Table {table.table_number}</Text></View>)}</View>
@@ -103,5 +108,5 @@ export function RestaurantManager() {
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: '#FFF9F3', flexGrow: 1, padding: 22, paddingTop: 62 }, loginScreen: { backgroundColor: '#FFF9F3', flex: 1, justifyContent: 'center', padding: 26 }, kicker: { color: '#A16B3A', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }, title: { color: '#183C35', fontSize: 29, fontWeight: '800', marginTop: 7 }, subtitle: { color: '#706861', fontSize: 15, lineHeight: 22, marginTop: 8 }, input: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 12, borderWidth: 1, color: '#1D2723', fontSize: 15, marginTop: 11, paddingHorizontal: 13, paddingVertical: 13 }, primaryButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 12, marginTop: 12, paddingVertical: 14 }, primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' }, message: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 16, textAlign: 'center' }, loader: { marginTop: 26 }, empty: { color: '#706861', fontSize: 15, marginTop: 26, textAlign: 'center' }, metrics: { flexDirection: 'row', gap: 8, marginTop: 20 }, metricCard: { backgroundColor: '#183C35', borderRadius: 13, flex: 1, padding: 11 }, metricNumber: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' }, metricLabel: { color: '#D6E3DE', fontSize: 9, fontWeight: '800', letterSpacing: 0.5, marginTop: 5 }, section: { backgroundColor: '#FFFFFF', borderRadius: 17, marginTop: 22, padding: 16 }, sectionTitle: { color: '#183C35', fontSize: 19, fontWeight: '800' }, sectionText: { color: '#706861', fontSize: 13, marginTop: 3 }, row: { flexDirection: 'row', gap: 9 }, rowInput: { flex: 1 }, addButton: { alignItems: 'center', backgroundColor: '#C86532', borderRadius: 12, justifyContent: 'center', marginTop: 11, paddingHorizontal: 17 }, addButtonText: { color: '#FFFFFF', fontWeight: '800' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }, chip: { backgroundColor: '#E7F0E9', borderRadius: 11, paddingHorizontal: 10, paddingVertical: 7 }, chipText: { color: '#276051', fontSize: 12, fontWeight: '800' }, menuRow: { alignItems: 'center', borderTopColor: '#F0E6DC', borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 14 }, menuName: { color: '#1D2723', fontSize: 15, fontWeight: '800' }, menuCategory: { color: '#8A7566', fontSize: 12, marginTop: 2 }, menuPrice: { color: '#183C35', fontSize: 14, fontWeight: '800' },
+  screen: { backgroundColor: '#FFF9F3', flexGrow: 1, padding: 22, paddingTop: 62 }, loginScreen: { backgroundColor: '#FFF9F3', flex: 1, justifyContent: 'center', padding: 26 }, kicker: { color: '#A16B3A', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }, title: { color: '#183C35', fontSize: 29, fontWeight: '800', marginTop: 7 }, subtitle: { color: '#706861', fontSize: 15, lineHeight: 22, marginTop: 8 }, input: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 12, borderWidth: 1, color: '#1D2723', fontSize: 15, marginTop: 11, paddingHorizontal: 13, paddingVertical: 13 }, primaryButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 12, marginTop: 12, paddingVertical: 14 }, primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' }, message: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 16, textAlign: 'center' }, loader: { marginTop: 26 }, empty: { color: '#706861', fontSize: 15, marginTop: 26, textAlign: 'center' }, metrics: { flexDirection: 'row', gap: 8, marginTop: 20 }, metricCard: { backgroundColor: '#183C35', borderRadius: 13, flex: 1, padding: 11 }, metricNumber: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' }, metricLabel: { color: '#D6E3DE', fontSize: 9, fontWeight: '800', letterSpacing: 0.5, marginTop: 5 }, section: { backgroundColor: '#FFFFFF', borderRadius: 17, marginTop: 22, padding: 16 }, sectionTitle: { color: '#183C35', fontSize: 19, fontWeight: '800' }, sectionText: { color: '#706861', fontSize: 13, marginTop: 3 }, noOrders: { color: '#8A7566', fontSize: 14, marginTop: 18, textAlign: 'center' }, orderRow: { alignItems: 'center', borderTopColor: '#F0E6DC', borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 13 }, orderTable: { color: '#1D2723', fontSize: 15, fontWeight: '800' }, orderId: { color: '#8A7566', fontSize: 11, fontWeight: '700', marginTop: 3 }, orderRight: { alignItems: 'flex-end' }, orderStatus: { color: '#276051', fontSize: 12, fontWeight: '800', textTransform: 'capitalize' }, orderTotal: { color: '#183C35', fontSize: 14, fontWeight: '800', marginTop: 4 }, row: { flexDirection: 'row', gap: 9 }, rowInput: { flex: 1 }, addButton: { alignItems: 'center', backgroundColor: '#C86532', borderRadius: 12, justifyContent: 'center', marginTop: 11, paddingHorizontal: 17 }, addButtonText: { color: '#FFFFFF', fontWeight: '800' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }, chip: { backgroundColor: '#E7F0E9', borderRadius: 11, paddingHorizontal: 10, paddingVertical: 7 }, chipText: { color: '#276051', fontSize: 12, fontWeight: '800' }, menuRow: { alignItems: 'center', borderTopColor: '#F0E6DC', borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 14 }, menuName: { color: '#1D2723', fontSize: 15, fontWeight: '800' }, menuCategory: { color: '#8A7566', fontSize: 12, marginTop: 2 }, menuPrice: { color: '#183C35', fontSize: 14, fontWeight: '800' },
 });
