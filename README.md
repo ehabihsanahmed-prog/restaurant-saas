@@ -26,3 +26,23 @@ The app falls back to sample menu data until the environment values and database
 - The app shows a confirmation number after Supabase accepts the order.
 
 Payment and the staff kitchen dashboard are the next MVP features.
+
+## Kitchen dashboard (staff)
+
+Open `http://localhost:8081/?mode=kitchen` in the browser preview, or add `?mode=kitchen` to the Expo link. It has a basic secure staff sign-in screen and an order queue. Staff records are protected by Supabase Row Level Security, so a customer cannot open another restaurant's orders.
+
+Before a real staff member can use the queue:
+
+1. Run [`supabase/migrations/20260920_order_updates.sql`](supabase/migrations/20260920_order_updates.sql) in the Supabase SQL Editor.
+2. Have the staff member request and open their emailed sign-in link once. This creates their Supabase Auth account.
+3. In Supabase SQL Editor, add their account to the restaurant. Replace the email below with the staff email:
+
+```sql
+insert into public.restaurant_members (restaurant_id, user_id, role)
+select restaurants.id, users.id, 'owner'
+from public.restaurants as restaurants
+join auth.users as users on users.email = 'staff@restaurant.com'
+where restaurants.name = 'Saffron House';
+```
+
+That is a one-time setup. Afterwards, the staff member can see and update only Saffron House orders.

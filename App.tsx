@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createOrder, getPublicMenu } from './src/lib/restaurant';
+import { KitchenDashboard } from './src/components/KitchenDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
@@ -40,6 +41,7 @@ export default function App() {
   const [sessionId] = useState(createSessionId);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
+  const mode = Linking.parse(linkedUrl ?? '').queryParams?.mode;
 
   useEffect(() => {
     getPublicMenu(tableCode).then((databaseMenu) => {
@@ -92,6 +94,8 @@ export default function App() {
     setPlacedOrderId(result.orderId);
     setCart([]);
   };
+
+  if (mode === 'kitchen') return <KitchenDashboard />;
 
   return (
     <View style={styles.app}>
