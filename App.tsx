@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createOrder, getCustomerOrderStatus, getPublicMenu, type CustomerOrderStatus } from './src/lib/restaurant';
@@ -7,6 +8,8 @@ import { KitchenDashboard } from './src/components/KitchenDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
+const SESSION_ID_KEY = 'restaurant-saas/session-id';
+const ACTIVE_ORDER_KEY = 'restaurant-saas/active-order-id';
 
 const demoMenuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
@@ -37,10 +40,11 @@ export default function App() {
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [isViewingOrder, setIsViewingOrder] = useState(false);
   const [customerOrderStatus, setCustomerOrderStatus] = useState<CustomerOrderStatus>('pending');
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(20);
-  const [sessionId] = useState(createSessionId);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
   const mode = Linking.parse(linkedUrl ?? '').queryParams?.mode;
@@ -54,20 +58,40 @@ export default function App() {
   }, [tableCode]);
 
   useEffect(() => {
-    if (!placedOrderId) return;
+    const restoreCustomerSession = async () => {
+      const savedSessionId = await AsyncStorage.getItem(SESSION_ID_KEY);
+      const nextSessionId = savedSessionId ?? createSessionId();
+      setSessionId(nextSessionId);
+      if (!savedSessionId) await AsyncStorage.setItem(SESSION_ID_KEY, nextSessionId);
+
+      const savedOrderId = await AsyncStorage.getItem(ACTIVE_ORDER_KEY);
+      if (savedOrderId) {
+        setActiveOrderId(savedOrderId);
+        setIsViewingOrder(true);
+      }
+    };
+
+    restoreCustomerSession();
+  }, []);
+
+  useEffect(() => {
+    if (!activeOrderId || !sessionId) return;
 
     const refreshOrderStatus = async () => {
-      const status = await getCustomerOrderStatus(placedOrderId, sessionId);
+      const status = await getCustomerOrderStatus(activeOrderId, sessionId);
       if (status) {
         setCustomerOrderStatus(status.status);
         setEstimatedMinutes(status.estimated_minutes);
+        if (status.status === 'served' || status.status === 'cancelled') {
+          await AsyncStorage.removeItem(ACTIVE_ORDER_KEY);
+        }
       }
     };
 
     refreshOrderStatus();
     const timer = setInterval(refreshOrderStatus, 10_000);
     return () => clearInterval(timer);
-  }, [placedOrderId, sessionId]);
+  }, [activeOrderId, sessionId]);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
@@ -97,19 +121,21 @@ export default function App() {
   };
 
   const placeOrder = async () => {
-    if (cart.length === 0 || isSubmittingOrder) return;
+    if (cart.length === 0 || isSubmittingOrder || !sessionId) return;
 
     setIsSubmittingOrder(true);
     setOrderError(null);
     const result = await createOrder(tableCode, sessionId, cart);
     setIsSubmittingOrder(false);
 
-    if (result.error) {
-      setOrderError(result.error);
+    if (result.error || !result.orderId) {
+      setOrderError(result.error ?? 'We could not place the order. Please try again.');
       return;
     }
 
-    setPlacedOrderId(result.orderId);
+    setActiveOrderId(result.orderId);
+    setIsViewingOrder(true);
+    await AsyncStorage.setItem(ACTIVE_ORDER_KEY, result.orderId);
     setCustomerOrderStatus('pending');
     setEstimatedMinutes(20);
     setCart([]);
@@ -120,18 +146,18 @@ export default function App() {
   return (
     <View style={styles.app}>
       <StatusBar style="light" />
-      {placedOrderId ? (
+      {isViewingOrder && activeOrderId ? (
         <View style={styles.confirmationContent}>
           <Text style={styles.confirmationEmoji}>🎉</Text>
           <Text style={styles.confirmationTitle}>{customerOrderStatus === 'ready' ? 'Your food is ready!' : 'Order received!'}</Text>
           <Text style={styles.confirmationText}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? 'The kitchen has finished your order. It will be brought to Table 07 shortly.' : 'The kitchen has been notified. We’ll bring your food to Table 07 soon.'}</Text>
           <View style={styles.orderNumberCard}>
             <Text style={styles.orderNumberLabel}>ORDER NUMBER</Text>
-            <Text style={styles.orderNumber}>#{placedOrderId.slice(0, 8).toUpperCase()}</Text>
+            <Text style={styles.orderNumber}>#{activeOrderId.slice(0, 8).toUpperCase()}</Text>
           </View>
           <View style={styles.statusPill}><Text style={styles.statusPillText}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
           {estimatedMinutes ? <Text style={styles.estimate}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
-          <Pressable style={styles.newOrderButton} onPress={() => { setPlacedOrderId(null); setIsReviewingOrder(false); }}>
+          <Pressable style={styles.newOrderButton} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); }}>
             <Text style={styles.newOrderButtonText}>Back to menu</Text>
           </Pressable>
         </View>
@@ -223,12 +249,12 @@ export default function App() {
         </ScrollView>
       )}
 
-      {!placedOrderId ? <Pressable style={styles.cartButton} onPress={() => !isReviewingOrder && setIsReviewingOrder(true)}>
+      {!isViewingOrder ? <Pressable style={styles.cartButton} onPress={() => activeOrderId ? setIsViewingOrder(true) : !isReviewingOrder && setIsReviewingOrder(true)}>
         <View>
-          <Text style={styles.cartText}>{isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
-          <Text style={styles.cartCount}>{itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
+          <Text style={styles.cartText}>{activeOrderId ? 'View active order' : isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
+          <Text style={styles.cartCount}>{activeOrderId ? 'Track your kitchen status' : itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
         </View>
-        <Text style={styles.cartTotal}>Rs. {orderTotal}</Text>
+        <Text style={styles.cartTotal}>{activeOrderId ? 'Open' : `Rs. ${orderTotal}`}</Text>
       </Pressable> : null}
     </View>
   );
