@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getPublicMenu } from './src/lib/restaurant';
+import { createOrder, getPublicMenu } from './src/lib/restaurant';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
@@ -22,10 +22,22 @@ function getTableCodeFromUrl(url: string | null): string {
     : FALLBACK_TABLE_CODE;
 }
 
+function createSessionId(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === 'x' ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const [sessionId] = useState(createSessionId);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
 
@@ -64,10 +76,40 @@ export default function App() {
     );
   };
 
+  const placeOrder = async () => {
+    if (cart.length === 0 || isSubmittingOrder) return;
+
+    setIsSubmittingOrder(true);
+    setOrderError(null);
+    const result = await createOrder(tableCode, sessionId, cart);
+    setIsSubmittingOrder(false);
+
+    if (result.error) {
+      setOrderError(result.error);
+      return;
+    }
+
+    setPlacedOrderId(result.orderId);
+    setCart([]);
+  };
+
   return (
     <View style={styles.app}>
       <StatusBar style="light" />
-      {isReviewingOrder ? (
+      {placedOrderId ? (
+        <View style={styles.confirmationContent}>
+          <Text style={styles.confirmationEmoji}>🎉</Text>
+          <Text style={styles.confirmationTitle}>Order received!</Text>
+          <Text style={styles.confirmationText}>The kitchen has been notified. We’ll bring your food to Table 07 soon.</Text>
+          <View style={styles.orderNumberCard}>
+            <Text style={styles.orderNumberLabel}>ORDER NUMBER</Text>
+            <Text style={styles.orderNumber}>#{placedOrderId.slice(0, 8).toUpperCase()}</Text>
+          </View>
+          <Pressable style={styles.newOrderButton} onPress={() => { setPlacedOrderId(null); setIsReviewingOrder(false); }}>
+            <Text style={styles.newOrderButtonText}>Back to menu</Text>
+          </Pressable>
+        </View>
+      ) : isReviewingOrder ? (
         <ScrollView contentContainerStyle={styles.orderContent}>
           <View style={styles.orderHeader}>
             <Pressable onPress={() => setIsReviewingOrder(false)}>
@@ -111,6 +153,15 @@ export default function App() {
               <View style={styles.billDivider} />
               <View style={styles.billRow}><Text style={styles.billTotalLabel}>Estimated total</Text><Text style={styles.billTotal}>Rs. {orderTotal}</Text></View>
             </View>
+            {orderError ? <Text style={styles.orderError}>{orderError}</Text> : null}
+
+            <Pressable
+              disabled={cart.length === 0 || isSubmittingOrder}
+              style={[styles.placeOrderButton, (cart.length === 0 || isSubmittingOrder) && styles.disabledButton]}
+              onPress={placeOrder}
+            >
+              <Text style={styles.placeOrderButtonText}>{isSubmittingOrder ? 'Sending order…' : 'Place order'}</Text>
+            </Pressable>
           </View>
         </ScrollView>
       ) : (
@@ -146,13 +197,13 @@ export default function App() {
         </ScrollView>
       )}
 
-      <Pressable style={styles.cartButton} onPress={() => !isReviewingOrder && setIsReviewingOrder(true)}>
+      {!placedOrderId ? <Pressable style={styles.cartButton} onPress={() => !isReviewingOrder && setIsReviewingOrder(true)}>
         <View>
           <Text style={styles.cartText}>{isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
           <Text style={styles.cartCount}>{itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
         </View>
         <Text style={styles.cartTotal}>Rs. {orderTotal}</Text>
-      </Pressable>
+      </Pressable> : null}
     </View>
   );
 }
@@ -166,6 +217,15 @@ const styles = StyleSheet.create({
   orderTitle: { color: '#FFFFFF', fontSize: 31, fontWeight: '800', marginTop: 22 },
   orderSubtitle: { color: '#D6E3DE', fontSize: 14, marginTop: 6 },
   orderBody: { padding: 20 },
+  confirmationContent: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
+  confirmationEmoji: { fontSize: 52 },
+  confirmationTitle: { color: '#1D2723', fontSize: 28, fontWeight: '800', marginTop: 17 },
+  confirmationText: { color: '#706861', fontSize: 15, lineHeight: 22, marginTop: 8, textAlign: 'center' },
+  orderNumberCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 25, paddingHorizontal: 28, paddingVertical: 18 },
+  orderNumberLabel: { color: '#8A7566', fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
+  orderNumber: { color: '#183C35', fontSize: 21, fontWeight: '800', marginTop: 6 },
+  newOrderButton: { backgroundColor: '#183C35', borderRadius: 14, marginTop: 26, paddingHorizontal: 25, paddingVertical: 14 },
+  newOrderButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   emptyCart: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 36 },
   emptyCartEmoji: { fontSize: 42 },
   emptyCartTitle: { color: '#1D2723', fontSize: 19, fontWeight: '800', marginTop: 12 },
@@ -186,6 +246,10 @@ const styles = StyleSheet.create({
   billDivider: { backgroundColor: '#F0E6DC', height: 1, marginVertical: 12 },
   billTotalLabel: { color: '#1D2723', fontSize: 16, fontWeight: '800' },
   billTotal: { color: '#C86532', fontSize: 18, fontWeight: '800' },
+  orderError: { color: '#B42318', fontSize: 14, fontWeight: '700', marginTop: 15, textAlign: 'center' },
+  placeOrderButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 14, marginTop: 18, paddingVertical: 17 },
+  placeOrderButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  disabledButton: { backgroundColor: '#9AA8A3' },
   hero: { backgroundColor: '#183C35', paddingTop: 72, paddingHorizontal: 24, paddingBottom: 38 },
   tableLabel: { color: '#D8AF58', fontSize: 12, fontWeight: '700', letterSpacing: 1.6 },
   restaurantName: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', marginTop: 10 },

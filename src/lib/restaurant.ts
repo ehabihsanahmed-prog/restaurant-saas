@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { MenuItem } from '../types/restaurant';
+import type { CartItem, MenuItem } from '../types/restaurant';
 
 type PublicMenuRow = {
   id: string;
@@ -26,4 +26,27 @@ export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | nul
     description: item.description ?? '',
     price: Number(item.price),
   }));
+}
+
+export async function createOrder(
+  tableCode: string,
+  sessionId: string,
+  cart: CartItem[],
+): Promise<{ orderId: string | null; error: string | null }> {
+  if (!supabase) {
+    return { orderId: null, error: 'The ordering service is not configured yet.' };
+  }
+
+  const { data, error } = await supabase.rpc('create_order_from_table', {
+    p_table_code: tableCode,
+    p_session_id: sessionId,
+    p_items: cart.map((item) => ({ menu_item_id: item.id, quantity: item.quantity })),
+  });
+
+  if (error) {
+    console.warn('Could not create order:', error.message);
+    return { orderId: null, error: 'We could not place the order. Please try again.' };
+  }
+
+  return { orderId: data as string, error: null };
 }

@@ -1,6 +1,6 @@
 # Restaurant SaaS
 
-An Expo and TypeScript restaurant ordering app. The current customer flow is menu -> cart -> order review.
+An Expo and TypeScript restaurant ordering app. The current customer flow is menu -> cart -> order review -> order submission.
 
 ## Run locally
 
@@ -17,3 +17,12 @@ An Expo and TypeScript restaurant ordering app. The current customer flow is men
 5. Create a QR code containing `restaurant-saas://menu?table=<public_code>`. The app reads the table code from that link automatically.
 
 The app falls back to sample menu data until the environment values and database records are ready.
+
+## What works today
+
+- A QR/table link selects the restaurant menu.
+- Customers can add items, edit quantities, and review their order.
+- **Place order** validates menu prices on Supabase and saves the order plus its items.
+- The app shows a confirmation number after Supabase accepts the order.
+
+Payment and the staff kitchen dashboard are the next MVP features.
