@@ -46,6 +46,9 @@ export default function App() {
   const [orderNote, setOrderNote] = useState('');
   const [restaurantName, setRestaurantName] = useState(FALLBACK_RESTAURANT_NAME);
   const [tableNumber, setTableNumber] = useState(FALLBACK_TABLE_NUMBER);
+  const [acceptsRazorpay, setAcceptsRazorpay] = useState(false);
+  const [acceptsPayAtCounter, setAcceptsPayAtCounter] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<'counter' | 'razorpay'>('counter');
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
@@ -67,6 +70,9 @@ export default function App() {
       if (context) {
         setRestaurantName(context.restaurantName);
         setTableNumber(context.tableNumber);
+        setAcceptsRazorpay(context.acceptsRazorpay);
+        setAcceptsPayAtCounter(context.acceptsPayAtCounter);
+        setPaymentMethod(context.acceptsPayAtCounter ? 'counter' : 'razorpay');
       }
     });
   }, [tableCode]);
@@ -137,9 +143,14 @@ export default function App() {
   const placeOrder = async () => {
     if (cart.length === 0 || isSubmittingOrder || !sessionId) return;
 
+    if (paymentMethod === 'razorpay') {
+      setOrderError('This restaurant needs to finish its secure Razorpay key setup before it can accept online payments. Please choose Pay at counter for now.');
+      return;
+    }
+
     setIsSubmittingOrder(true);
     setOrderError(null);
-    const result = await createOrder(tableCode, sessionId, cart, orderNote);
+    const result = await createOrder(tableCode, sessionId, cart, orderNote, paymentMethod);
     setIsSubmittingOrder(false);
 
     if (result.error || !result.orderId) {
@@ -233,6 +244,12 @@ export default function App() {
               style={styles.noteInput}
               value={orderNote}
             />
+            <Text style={styles.noteLabel}>Payment method</Text>
+            <View style={styles.paymentMethods}>
+              {acceptsPayAtCounter ? <Pressable onPress={() => setPaymentMethod('counter')} style={[styles.paymentOption, paymentMethod === 'counter' && styles.selectedPaymentOption]}><Text style={[styles.paymentOptionText, paymentMethod === 'counter' && styles.selectedPaymentOptionText]}>Pay at counter</Text></Pressable> : null}
+              {acceptsRazorpay ? <Pressable onPress={() => setPaymentMethod('razorpay')} style={[styles.paymentOption, paymentMethod === 'razorpay' && styles.selectedPaymentOption]}><Text style={[styles.paymentOptionText, paymentMethod === 'razorpay' && styles.selectedPaymentOptionText]}>UPI / Razorpay</Text></Pressable> : null}
+            </View>
+            {paymentMethod === 'razorpay' ? <Text style={styles.paymentHint}>Secure Razorpay checkout opens after the restaurant adds its Razorpay account keys.</Text> : null}
             {orderError ? <Text style={styles.orderError}>{orderError}</Text> : null}
 
             <Pressable
@@ -240,7 +257,7 @@ export default function App() {
               style={[styles.placeOrderButton, (cart.length === 0 || isSubmittingOrder) && styles.disabledButton]}
               onPress={placeOrder}
             >
-              <Text style={styles.placeOrderButtonText}>{isSubmittingOrder ? 'Sending order…' : 'Place order'}</Text>
+              <Text style={styles.placeOrderButtonText}>{isSubmittingOrder ? 'Sending order…' : paymentMethod === 'razorpay' ? 'Continue to payment' : 'Place order'}</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -331,6 +348,12 @@ const styles = StyleSheet.create({
   billTotal: { color: '#C86532', fontSize: 18, fontWeight: '800' },
   noteLabel: { color: '#353A37', fontSize: 14, fontWeight: '800', marginLeft: 3, marginTop: 20 },
   noteInput: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 13, borderWidth: 1, color: '#1D2723', fontSize: 14, lineHeight: 20, marginTop: 8, minHeight: 74, padding: 13, textAlignVertical: 'top' },
+  paymentMethods: { flexDirection: 'row', gap: 9, marginTop: 8 },
+  paymentOption: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 12, borderWidth: 1, flex: 1, padding: 12 },
+  selectedPaymentOption: { backgroundColor: '#E7F0E9', borderColor: '#276051' },
+  paymentOptionText: { color: '#706861', fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  selectedPaymentOptionText: { color: '#183C35' },
+  paymentHint: { color: '#8A7566', fontSize: 12, lineHeight: 17, marginTop: 8 },
   orderError: { color: '#B42318', fontSize: 14, fontWeight: '700', marginTop: 15, textAlign: 'center' },
   placeOrderButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 14, marginTop: 18, paddingVertical: 17 },
   placeOrderButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },

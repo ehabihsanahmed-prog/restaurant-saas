@@ -12,6 +12,8 @@ type PublicMenuRow = {
 export type PublicTableContext = {
   restaurantName: string;
   tableNumber: string;
+  acceptsRazorpay: boolean;
+  acceptsPayAtCounter: boolean;
 };
 
 export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
@@ -51,6 +53,8 @@ export async function getPublicTableContext(tableCode: string): Promise<PublicTa
   return {
     restaurantName: data[0].restaurant_name,
     tableNumber: data[0].table_number,
+    acceptsRazorpay: data[0].accepts_razorpay,
+    acceptsPayAtCounter: data[0].accepts_pay_at_counter,
   };
 }
 
@@ -59,6 +63,7 @@ export async function createOrder(
   sessionId: string,
   cart: CartItem[],
   note: string,
+  paymentMethod: 'counter' | 'razorpay',
 ): Promise<{ orderId: string | null; error: string | null }> {
   if (!supabase) {
     return { orderId: null, error: 'The ordering service is not configured yet.' };
@@ -69,6 +74,7 @@ export async function createOrder(
     p_session_id: sessionId,
     p_items: cart.map((item) => ({ menu_item_id: item.id, quantity: item.quantity })),
     p_note: note.trim() || null,
+    p_payment_method: paymentMethod,
   });
 
   if (error) {

@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTable } from './tables';
 
-export type RestaurantProfile = { id: string; name: string };
+export type RestaurantProfile = { id: string; name: string; accepts_razorpay: boolean; accepts_pay_at_counter: boolean };
 export type RestaurantMetrics = { totalOrders: number; activeOrders: number; revenue: number };
 export type RestaurantOrderHistoryItem = {
   id: string;
@@ -16,13 +16,19 @@ export async function getCurrentRestaurant(): Promise<RestaurantProfile | null> 
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('restaurant_members')
-    .select('restaurant_id, restaurants(id, name)')
+    .select('restaurant_id, restaurants(id, name, accepts_razorpay, accepts_pay_at_counter)')
     .limit(1)
     .maybeSingle();
 
   if (error || !data?.restaurants) return null;
   const restaurant = Array.isArray(data.restaurants) ? data.restaurants[0] : data.restaurants;
-  return restaurant ? { id: restaurant.id, name: restaurant.name } : null;
+  return restaurant ? { id: restaurant.id, name: restaurant.name, accepts_razorpay: restaurant.accepts_razorpay, accepts_pay_at_counter: restaurant.accepts_pay_at_counter } : null;
+}
+
+export async function updatePaymentOptions(restaurantId: string, options: Pick<RestaurantProfile, 'accepts_razorpay' | 'accepts_pay_at_counter'>): Promise<string | null> {
+  if (!supabase) return 'The restaurant service is not configured yet.';
+  const { error } = await supabase.from('restaurants').update(options).eq('id', restaurantId);
+  return error ? 'Could not save payment settings. Please try again.' : null;
 }
 
 export async function getManagedMenu(): Promise<MenuItem[]> {

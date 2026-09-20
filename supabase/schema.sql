@@ -11,6 +11,8 @@ create table public.restaurants (
   name text not null,
   address text,
   logo_url text,
+  accepts_razorpay boolean not null default false,
+  accepts_pay_at_counter boolean not null default true,
   created_at timestamptz not null default now()
 );
 
@@ -52,6 +54,8 @@ create table public.orders (
   status public.order_status not null default 'pending',
   total numeric(10, 2) not null check (total >= 0),
   customer_note text check (char_length(customer_note) <= 300),
+  payment_method text not null default 'counter' check (payment_method in ('counter', 'razorpay')),
+  payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'pending', 'paid', 'failed', 'refunded')),
   estimated_minutes integer,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -96,6 +100,9 @@ $$;
 
 create policy "Staff can read their restaurants" on public.restaurants for select
   using (public.has_restaurant_access(id));
+create policy "Owners and managers can update their restaurants" on public.restaurants for update
+  using (exists (select 1 from public.restaurant_members where restaurant_id = restaurants.id and user_id = auth.uid() and role in ('owner', 'manager')))
+  with check (exists (select 1 from public.restaurant_members where restaurant_id = restaurants.id and user_id = auth.uid() and role in ('owner', 'manager')));
 create policy "Staff can read their memberships" on public.restaurant_members for select
   using (user_id = auth.uid());
 create policy "Staff can manage tables" on public.dining_tables for all
@@ -137,7 +144,8 @@ create function public.create_order_from_table(
   p_table_code text,
   p_session_id uuid,
   p_items jsonb,
-  p_note text default null
+  p_note text default null,
+  p_payment_method text default 'counter'
 )
 returns uuid
 language plpgsql
@@ -146,6 +154,7 @@ set search_path = public
 as $$
 declare
   v_table public.dining_tables;
+  v_restaurant public.restaurants;
   v_order_id uuid;
   v_total numeric(10, 2);
 begin
@@ -156,6 +165,11 @@ begin
   if not found then
     raise exception 'Unknown or inactive table';
   end if;
+
+  select * into v_restaurant from public.restaurants where id = v_table.restaurant_id;
+  if p_payment_method not in ('counter', 'razorpay') then raise exception 'Unsupported payment method'; end if;
+  if p_payment_method = 'counter' and not v_restaurant.accepts_pay_at_counter then raise exception 'Pay at counter is not available'; end if;
+  if p_payment_method = 'razorpay' and not v_restaurant.accepts_razorpay then raise exception 'Online payment is not available'; end if;
 
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'An order must contain at least one item';
@@ -179,8 +193,8 @@ begin
     raise exception 'No valid menu items were supplied';
   end if;
 
-  insert into public.orders (restaurant_id, table_id, session_id, total, customer_note, estimated_minutes)
-  values (v_table.restaurant_id, v_table.id, p_session_id, v_total, nullif(trim(p_note), ''), 20)
+  insert into public.orders (restaurant_id, table_id, session_id, total, customer_note, payment_method, payment_status, estimated_minutes)
+  values (v_table.restaurant_id, v_table.id, p_session_id, v_total, nullif(trim(p_note), ''), p_payment_method, case when p_payment_method = 'razorpay' then 'pending' else 'unpaid' end, 20)
   returning id into v_order_id;
 
   insert into public.order_items (order_id, menu_item_id, item_name, unit_price, quantity)
@@ -200,4 +214,19 @@ end;
 $$;
 
 grant execute on function public.get_public_menu_for_table(text) to anon, authenticated;
-grant execute on function public.create_order_from_table(text, uuid, jsonb, text) to anon, authenticated;
+grant execute on function public.create_order_from_table(text, uuid, jsonb, text, text) to anon, authenticated;
+
+create function public.get_public_table_context(p_table_code text)
+returns table (restaurant_name text, table_number text, accepts_razorpay boolean, accepts_pay_at_counter boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select restaurants.name, dining_tables.table_number, restaurants.accepts_razorpay, restaurants.accepts_pay_at_counter
+  from public.dining_tables
+  join public.restaurants on restaurants.id = dining_tables.restaurant_id
+  where dining_tables.public_code = p_table_code and dining_tables.is_active;
+$$;
+
+grant execute on function public.get_public_table_context(text) to anon, authenticated;
