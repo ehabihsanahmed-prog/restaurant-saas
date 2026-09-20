@@ -7,6 +7,7 @@ import { createOrder, getCustomerOrderStatus, getPublicMenu, getPublicTableConte
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import { TableQrCodeScreen } from './src/components/TableQrCodeScreen';
 import { TableQrManager } from './src/components/TableQrManager';
+import { RestaurantManager } from './src/components/RestaurantManager';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
@@ -158,6 +159,7 @@ export default function App() {
   if (mode === 'kitchen') return <KitchenDashboard />;
   if (mode === 'qr') return <TableQrCodeScreen tableCode={tableCode} />;
   if (mode === 'qr-manager') return <TableQrManager />;
+  if (mode === 'manage') return <RestaurantManager />;
 
   return (
     <View style={styles.app}>

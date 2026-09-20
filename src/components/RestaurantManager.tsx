@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { signInStaffWithPassword } from '../lib/kitchen';
+import { addMenuItem, addRestaurantTable, getCurrentRestaurant, getManagedMenu, type RestaurantProfile } from '../lib/management';
+import { supabase } from '../lib/supabase';
+import { getRestaurantTables, type RestaurantTable } from '../lib/tables';
+import type { MenuItem } from '../types/restaurant';
+
+export function RestaurantManager() {
+  const [isStaff, setIsStaff] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [restaurant, setRestaurant] = useState<RestaurantProfile | null>(null);
+  const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [tableNumber, setTableNumber] = useState('');
+  const [itemName, setItemName] = useState('');
+  const [itemDescription, setItemDescription] = useState('');
+  const [itemPrice, setItemPrice] = useState('');
+  const [itemCategory, setItemCategory] = useState('Mains');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const refresh = async () => {
+    setIsLoading(true);
+    const [profile, tableRows, menuRows] = await Promise.all([getCurrentRestaurant(), getRestaurantTables(), getManagedMenu()]);
+    setRestaurant(profile);
+    setTables(tableRows);
+    setMenu(menuRows);
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setIsStaff(Boolean(data.session)));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setIsStaff(Boolean(session)));
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => { if (isStaff) refresh(); }, [isStaff]);
+
+  const signIn = async () => {
+    if (!email.trim() || !password) return;
+    setMessage('Signing in…');
+    setMessage(await signInStaffWithPassword(email.trim(), password));
+  };
+
+  const createTable = async () => {
+    if (!restaurant || !tableNumber.trim()) return;
+    const error = await addRestaurantTable(restaurant.id, tableNumber);
+    setMessage(error ?? `Table ${tableNumber.trim()} added. It is ready in the QR manager.`);
+    if (!error) { setTableNumber(''); await refresh(); }
+  };
+
+  const createMenuItem = async () => {
+    const price = Number(itemPrice);
+    if (!restaurant || !itemName.trim() || !itemCategory.trim() || !Number.isFinite(price) || price < 0) return;
+    const error = await addMenuItem(restaurant.id, { name: itemName, description: itemDescription, price, category: itemCategory });
+    setMessage(error ?? `${itemName.trim()} added to the menu.`);
+    if (!error) { setItemName(''); setItemDescription(''); setItemPrice(''); await refresh(); }
+  };
+
+  if (!isStaff) return (
+    <View style={styles.loginScreen}>
+      <Text style={styles.kicker}>RESTAURANT TOOLS</Text><Text style={styles.title}>Manage restaurant</Text>
+      <Text style={styles.subtitle}>Sign in with your staff email and password to manage tables and menu items.</Text>
+      <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="staff@restaurant.com" placeholderTextColor="#8A918D" style={styles.input} value={email} />
+      <TextInput autoComplete="current-password" onChangeText={setPassword} placeholder="Password" placeholderTextColor="#8A918D" secureTextEntry style={styles.input} value={password} />
+      <Pressable style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryButtonText}>Sign in</Text></Pressable>
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+    </View>
+  );
+
+  return (
+    <ScrollView contentContainerStyle={styles.screen}>
+      <Text style={styles.kicker}>RESTAURANT TOOLS</Text><Text style={styles.title}>{restaurant?.name ?? 'Your restaurant'}</Text>
+      <Text style={styles.subtitle}>Add tables for unique QR codes, then add menu items customers can order.</Text>
+      {isLoading ? <ActivityIndicator color="#C86532" size="large" style={styles.loader} /> : null}
+      {!isLoading && !restaurant ? <Text style={styles.empty}>This account is not linked to a restaurant yet. Complete owner onboarding first.</Text> : null}
+      {restaurant ? <>
+        <View style={styles.section}><Text style={styles.sectionTitle}>Tables</Text><Text style={styles.sectionText}>{tables.length} active table{tables.length === 1 ? '' : 's'}</Text>
+          <View style={styles.row}><TextInput keyboardType="numbers-and-punctuation" onChangeText={setTableNumber} placeholder="Table number" placeholderTextColor="#8A918D" style={[styles.input, styles.rowInput]} value={tableNumber} /><Pressable style={styles.addButton} onPress={createTable}><Text style={styles.addButtonText}>Add</Text></Pressable></View>
+          <View style={styles.chips}>{tables.map((table) => <View key={table.id} style={styles.chip}><Text style={styles.chipText}>Table {table.table_number}</Text></View>)}</View>
+        </View>
+        <View style={styles.section}><Text style={styles.sectionTitle}>Menu</Text><Text style={styles.sectionText}>{menu.length} menu item{menu.length === 1 ? '' : 's'}</Text>
+          <TextInput onChangeText={setItemName} placeholder="Dish name" placeholderTextColor="#8A918D" style={styles.input} value={itemName} />
+          <TextInput multiline onChangeText={setItemDescription} placeholder="Short description (optional)" placeholderTextColor="#8A918D" style={styles.input} value={itemDescription} />
+          <View style={styles.row}><TextInput keyboardType="decimal-pad" onChangeText={setItemPrice} placeholder="Price (Rs.)" placeholderTextColor="#8A918D" style={[styles.input, styles.rowInput]} value={itemPrice} /><TextInput onChangeText={setItemCategory} placeholder="Category" placeholderTextColor="#8A918D" style={[styles.input, styles.rowInput]} value={itemCategory} /></View>
+          <Pressable style={styles.primaryButton} onPress={createMenuItem}><Text style={styles.primaryButtonText}>Add menu item</Text></Pressable>
+          {menu.map((item) => <View key={item.id} style={styles.menuRow}><View><Text style={styles.menuName}>{item.name}</Text><Text style={styles.menuCategory}>{item.category}</Text></View><Text style={styles.menuPrice}>Rs. {item.price}</Text></View>)}
+        </View>
+      </> : null}
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { backgroundColor: '#FFF9F3', flexGrow: 1, padding: 22, paddingTop: 62 }, loginScreen: { backgroundColor: '#FFF9F3', flex: 1, justifyContent: 'center', padding: 26 }, kicker: { color: '#A16B3A', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }, title: { color: '#183C35', fontSize: 29, fontWeight: '800', marginTop: 7 }, subtitle: { color: '#706861', fontSize: 15, lineHeight: 22, marginTop: 8 }, input: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 12, borderWidth: 1, color: '#1D2723', fontSize: 15, marginTop: 11, paddingHorizontal: 13, paddingVertical: 13 }, primaryButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 12, marginTop: 12, paddingVertical: 14 }, primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' }, message: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 16, textAlign: 'center' }, loader: { marginTop: 26 }, empty: { color: '#706861', fontSize: 15, marginTop: 26, textAlign: 'center' }, section: { backgroundColor: '#FFFFFF', borderRadius: 17, marginTop: 22, padding: 16 }, sectionTitle: { color: '#183C35', fontSize: 19, fontWeight: '800' }, sectionText: { color: '#706861', fontSize: 13, marginTop: 3 }, row: { flexDirection: 'row', gap: 9 }, rowInput: { flex: 1 }, addButton: { alignItems: 'center', backgroundColor: '#C86532', borderRadius: 12, justifyContent: 'center', marginTop: 11, paddingHorizontal: 17 }, addButtonText: { color: '#FFFFFF', fontWeight: '800' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }, chip: { backgroundColor: '#E7F0E9', borderRadius: 11, paddingHorizontal: 10, paddingVertical: 7 }, chipText: { color: '#276051', fontSize: 12, fontWeight: '800' }, menuRow: { alignItems: 'center', borderTopColor: '#F0E6DC', borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 14 }, menuName: { color: '#1D2723', fontSize: 15, fontWeight: '800' }, menuCategory: { color: '#8A7566', fontSize: 12, marginTop: 2 }, menuPrice: { color: '#183C35', fontSize: 14, fontWeight: '800' },
+});

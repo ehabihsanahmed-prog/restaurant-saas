@@ -60,3 +60,7 @@ Kitchen and QR-manager sign-ins use email and password. They do not send a magic
 Staff open `http://localhost:8081/?mode=qr-manager` to see their active tables and generate a different QR for each one. For a single known table, `http://localhost:8081/?mode=qr&table=saffron-table-07` opens that QR directly. A customer’s phone camera scans the code and opens the menu link; the app then uses the encoded table code to load the correct restaurant, table, and menu.
 
 The current development QR uses the app’s `restaurant-saas://` link. Before public launch, we will change the QR destination to the deployed HTTPS website so it opens on every phone without installing the app.
+
+## Manage tables and menu items
+
+Staff open `http://localhost:8081/?mode=manage` to add tables and menu items. Adding a table creates a new unique table code automatically; it then appears in the QR manager as its own QR code.
