@@ -55,6 +55,6 @@ That is a one-time setup. Afterwards, the staff member can see and update only S
 
 ## Generate a table QR code
 
-Open `http://localhost:8081/?mode=qr&table=saffron-table-07` in the browser preview. The restaurant QR screen generates a QR image for that table code. A customer’s phone camera scans the code and opens the menu link; the app then uses the encoded table code to load the correct restaurant, table, and menu.
+Staff open `http://localhost:8081/?mode=qr-manager` to see their active tables and generate a different QR for each one. For a single known table, `http://localhost:8081/?mode=qr&table=saffron-table-07` opens that QR directly. A customer’s phone camera scans the code and opens the menu link; the app then uses the encoded table code to load the correct restaurant, table, and menu.
 
 The current development QR uses the app’s `restaurant-saas://` link. Before public launch, we will change the QR destination to the deployed HTTPS website so it opens on every phone without installing the app.
