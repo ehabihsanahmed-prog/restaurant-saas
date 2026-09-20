@@ -22,6 +22,7 @@ const menuItems: MenuItem[] = [
 
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [isReviewingOrder, setIsReviewingOrder] = useState(false);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
@@ -40,10 +41,67 @@ export default function App() {
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
   const orderTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
 
+  const decreaseQuantity = (itemId: string) => {
+    setCart((currentCart) =>
+      currentCart.flatMap((item) => {
+        if (item.id !== itemId) return [item];
+        if (item.quantity === 1) return [];
+        return [{ ...item, quantity: item.quantity - 1 }];
+      }),
+    );
+  };
+
   return (
     <View style={styles.app}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={styles.content}>
+      {isReviewingOrder ? (
+        <ScrollView contentContainerStyle={styles.orderContent}>
+          <View style={styles.orderHeader}>
+            <Pressable onPress={() => setIsReviewingOrder(false)}>
+              <Text style={styles.backButton}>‹ Menu</Text>
+            </Pressable>
+            <Text style={styles.orderTitle}>Your order</Text>
+            <Text style={styles.orderSubtitle}>Saffron House · Table 07</Text>
+          </View>
+
+          <View style={styles.orderBody}>
+            {cart.length === 0 ? (
+              <View style={styles.emptyCart}>
+                <Text style={styles.emptyCartEmoji}>🍽️</Text>
+                <Text style={styles.emptyCartTitle}>Your order is empty</Text>
+                <Text style={styles.emptyCartText}>Choose something from the menu to get started.</Text>
+              </View>
+            ) : (
+              cart.map((item) => (
+                <View key={item.id} style={styles.orderItem}>
+                  <View style={styles.orderItemInfo}>
+                    <Text style={styles.orderItemName}>{item.name}</Text>
+                    <Text style={styles.orderItemPrice}>Rs. {item.price} each</Text>
+                  </View>
+                  <View style={styles.quantityControls}>
+                    <Pressable style={styles.quantityButton} onPress={() => decreaseQuantity(item.id)}>
+                      <Text style={styles.quantityButtonText}>−</Text>
+                    </Pressable>
+                    <Text style={styles.quantity}>{item.quantity}</Text>
+                    <Pressable style={styles.quantityButton} onPress={() => addToCart(item)}>
+                      <Text style={styles.quantityButtonText}>+</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.orderItemTotal}>Rs. {item.price * item.quantity}</Text>
+                </View>
+              ))
+            )}
+
+            <View style={styles.billCard}>
+              <View style={styles.billRow}><Text style={styles.billLabel}>Subtotal</Text><Text style={styles.billValue}>Rs. {orderTotal}</Text></View>
+              <View style={styles.billRow}><Text style={styles.billLabel}>Taxes</Text><Text style={styles.billValue}>Calculated at checkout</Text></View>
+              <View style={styles.billDivider} />
+              <View style={styles.billRow}><Text style={styles.billTotalLabel}>Estimated total</Text><Text style={styles.billTotal}>Rs. {orderTotal}</Text></View>
+            </View>
+          </View>
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Text style={styles.tableLabel}>TABLE 07</Text>
           <Text style={styles.restaurantName}>Saffron House</Text>
@@ -72,11 +130,12 @@ export default function App() {
             </Pressable>
           ))}
         </View>
-      </ScrollView>
+        </ScrollView>
+      )}
 
-      <Pressable style={styles.cartButton}>
+      <Pressable style={styles.cartButton} onPress={() => !isReviewingOrder && setIsReviewingOrder(true)}>
         <View>
-          <Text style={styles.cartText}>View order</Text>
+          <Text style={styles.cartText}>{isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
           <Text style={styles.cartCount}>{itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
         </View>
         <Text style={styles.cartTotal}>Rs. {orderTotal}</Text>
@@ -88,6 +147,32 @@ export default function App() {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: '#FFF9F3' },
   content: { paddingBottom: 100 },
+  orderContent: { paddingBottom: 112 },
+  orderHeader: { backgroundColor: '#183C35', paddingHorizontal: 24, paddingTop: 66, paddingBottom: 32 },
+  backButton: { color: '#D8AF58', fontSize: 16, fontWeight: '700' },
+  orderTitle: { color: '#FFFFFF', fontSize: 31, fontWeight: '800', marginTop: 22 },
+  orderSubtitle: { color: '#D6E3DE', fontSize: 14, marginTop: 6 },
+  orderBody: { padding: 20 },
+  emptyCart: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 36 },
+  emptyCartEmoji: { fontSize: 42 },
+  emptyCartTitle: { color: '#1D2723', fontSize: 19, fontWeight: '800', marginTop: 12 },
+  emptyCartText: { color: '#706861', fontSize: 14, lineHeight: 20, marginTop: 5, textAlign: 'center' },
+  orderItem: { alignItems: 'center', backgroundColor: '#FFFFFF', borderBottomColor: '#F0E6DC', borderBottomWidth: 1, flexDirection: 'row', paddingVertical: 17 },
+  orderItemInfo: { flex: 1 },
+  orderItemName: { color: '#1D2723', fontSize: 16, fontWeight: '800' },
+  orderItemPrice: { color: '#706861', fontSize: 12, marginTop: 4 },
+  quantityControls: { alignItems: 'center', flexDirection: 'row', marginRight: 12 },
+  quantityButton: { alignItems: 'center', backgroundColor: '#E7F0E9', borderRadius: 14, height: 28, justifyContent: 'center', width: 28 },
+  quantityButtonText: { color: '#183C35', fontSize: 19, fontWeight: '700', lineHeight: 22 },
+  quantity: { color: '#1D2723', fontSize: 15, fontWeight: '800', textAlign: 'center', width: 30 },
+  orderItemTotal: { color: '#183C35', fontSize: 14, fontWeight: '800', width: 64 },
+  billCard: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 22, padding: 18 },
+  billRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginVertical: 5 },
+  billLabel: { color: '#706861', fontSize: 14 },
+  billValue: { color: '#353A37', fontSize: 14, fontWeight: '700' },
+  billDivider: { backgroundColor: '#F0E6DC', height: 1, marginVertical: 12 },
+  billTotalLabel: { color: '#1D2723', fontSize: 16, fontWeight: '800' },
+  billTotal: { color: '#C86532', fontSize: 18, fontWeight: '800' },
   hero: { backgroundColor: '#183C35', paddingTop: 72, paddingHorizontal: 24, paddingBottom: 38 },
   tableLabel: { color: '#D8AF58', fontSize: 12, fontWeight: '700', letterSpacing: 1.6 },
   restaurantName: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', marginTop: 10 },
