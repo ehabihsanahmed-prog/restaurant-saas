@@ -1,20 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getPublicMenu } from './src/lib/restaurant';
+import type { CartItem, MenuItem } from './src/types/restaurant';
 
-type MenuItem = {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  category: string;
-};
+const TABLE_CODE = 'saffron-table-07';
 
-type CartItem = MenuItem & {
-  quantity: number;
-};
-
-const menuItems: MenuItem[] = [
+const demoMenuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
   { id: 'butter-chicken', name: 'Butter Chicken', description: 'Creamy tomato curry with tender chicken', price: 349, category: 'Mains' },
   { id: 'veg-biryani', name: 'Royal Veg Biryani', description: 'Fragrant basmati rice, vegetables, raita', price: 269, category: 'Mains' },
@@ -23,6 +15,15 @@ const menuItems: MenuItem[] = [
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
+  const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+
+  useEffect(() => {
+    getPublicMenu(TABLE_CODE).then((databaseMenu) => {
+      if (databaseMenu && databaseMenu.length > 0) {
+        setMenu(databaseMenu);
+      }
+    });
+  }, []);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
@@ -117,7 +118,7 @@ export default function App() {
             <View style={styles.aiPill}><Text style={styles.aiPillText}>AI picks</Text></View>
           </View>
 
-          {menuItems.map((item) => (
+          {menu.map((item) => (
             <Pressable key={item.id} style={styles.menuCard} onPress={() => addToCart(item)}>
               <View style={styles.dishImage}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
               <View style={styles.itemDetails}>
