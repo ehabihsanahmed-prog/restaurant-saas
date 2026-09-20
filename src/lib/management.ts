@@ -3,6 +3,7 @@ import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTable } from './tables';
 
 export type RestaurantProfile = { id: string; name: string };
+export type RestaurantMetrics = { totalOrders: number; activeOrders: number; revenue: number };
 
 export async function getCurrentRestaurant(): Promise<RestaurantProfile | null> {
   if (!supabase) return null;
@@ -26,6 +27,19 @@ export async function getManagedMenu(): Promise<MenuItem[]> {
     .order('name');
   if (error) return [];
   return (data ?? []).map((item) => ({ ...item, description: item.description ?? '', price: Number(item.price) }));
+}
+
+export async function getRestaurantMetrics(): Promise<RestaurantMetrics> {
+  if (!supabase) return { totalOrders: 0, activeOrders: 0, revenue: 0 };
+  const { data, error } = await supabase.from('orders').select('status, total');
+  if (error) return { totalOrders: 0, activeOrders: 0, revenue: 0 };
+
+  const orders = data ?? [];
+  return {
+    totalOrders: orders.length,
+    activeOrders: orders.filter((order) => ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status)).length,
+    revenue: orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total), 0),
+  };
 }
 
 export async function addRestaurantTable(restaurantId: string, tableNumber: string): Promise<string | null> {
