@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { createOrder, getPublicMenu } from './src/lib/restaurant';
+import { createOrder, getCustomerOrderStatus, getPublicMenu, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
@@ -38,6 +38,8 @@ export default function App() {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const [customerOrderStatus, setCustomerOrderStatus] = useState<CustomerOrderStatus>('pending');
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(20);
   const [sessionId] = useState(createSessionId);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
@@ -50,6 +52,22 @@ export default function App() {
       }
     });
   }, [tableCode]);
+
+  useEffect(() => {
+    if (!placedOrderId) return;
+
+    const refreshOrderStatus = async () => {
+      const status = await getCustomerOrderStatus(placedOrderId, sessionId);
+      if (status) {
+        setCustomerOrderStatus(status.status);
+        setEstimatedMinutes(status.estimated_minutes);
+      }
+    };
+
+    refreshOrderStatus();
+    const timer = setInterval(refreshOrderStatus, 10_000);
+    return () => clearInterval(timer);
+  }, [placedOrderId, sessionId]);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
@@ -92,6 +110,8 @@ export default function App() {
     }
 
     setPlacedOrderId(result.orderId);
+    setCustomerOrderStatus('pending');
+    setEstimatedMinutes(20);
     setCart([]);
   };
 
@@ -103,12 +123,14 @@ export default function App() {
       {placedOrderId ? (
         <View style={styles.confirmationContent}>
           <Text style={styles.confirmationEmoji}>🎉</Text>
-          <Text style={styles.confirmationTitle}>Order received!</Text>
-          <Text style={styles.confirmationText}>The kitchen has been notified. We’ll bring your food to Table 07 soon.</Text>
+          <Text style={styles.confirmationTitle}>{customerOrderStatus === 'ready' ? 'Your food is ready!' : 'Order received!'}</Text>
+          <Text style={styles.confirmationText}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? 'The kitchen has finished your order. It will be brought to Table 07 shortly.' : 'The kitchen has been notified. We’ll bring your food to Table 07 soon.'}</Text>
           <View style={styles.orderNumberCard}>
             <Text style={styles.orderNumberLabel}>ORDER NUMBER</Text>
             <Text style={styles.orderNumber}>#{placedOrderId.slice(0, 8).toUpperCase()}</Text>
           </View>
+          <View style={styles.statusPill}><Text style={styles.statusPillText}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
+          {estimatedMinutes ? <Text style={styles.estimate}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
           <Pressable style={styles.newOrderButton} onPress={() => { setPlacedOrderId(null); setIsReviewingOrder(false); }}>
             <Text style={styles.newOrderButtonText}>Back to menu</Text>
           </Pressable>
@@ -228,6 +250,9 @@ const styles = StyleSheet.create({
   orderNumberCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 25, paddingHorizontal: 28, paddingVertical: 18 },
   orderNumberLabel: { color: '#8A7566', fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
   orderNumber: { color: '#183C35', fontSize: 21, fontWeight: '800', marginTop: 6 },
+  statusPill: { backgroundColor: '#E7F0E9', borderRadius: 15, marginTop: 17, paddingHorizontal: 14, paddingVertical: 7 },
+  statusPillText: { color: '#276051', fontSize: 13, fontWeight: '800', textTransform: 'capitalize' },
+  estimate: { color: '#706861', fontSize: 13, marginTop: 10 },
   newOrderButton: { backgroundColor: '#183C35', borderRadius: 14, marginTop: 26, paddingHorizontal: 25, paddingVertical: 14 },
   newOrderButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   emptyCart: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 36 },

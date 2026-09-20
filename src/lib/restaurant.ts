@@ -9,6 +9,13 @@ type PublicMenuRow = {
   category: string;
 };
 
+export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
+
+type CustomerOrderStatusRow = {
+  status: CustomerOrderStatus;
+  estimated_minutes: number | null;
+};
+
 export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | null> {
   if (!supabase) return null;
 
@@ -49,4 +56,19 @@ export async function createOrder(
   }
 
   return { orderId: data as string, error: null };
+}
+
+export async function getCustomerOrderStatus(
+  orderId: string,
+  sessionId: string,
+): Promise<CustomerOrderStatusRow | null> {
+  if (!supabase) return null;
+
+  const { data, error } = await supabase.rpc('get_order_status_for_session', {
+    p_order_id: orderId,
+    p_session_id: sessionId,
+  });
+
+  if (error || !data?.[0]) return null;
+  return data[0] as CustomerOrderStatusRow;
 }

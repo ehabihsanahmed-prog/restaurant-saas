@@ -24,6 +24,7 @@ The app falls back to sample menu data until the environment values and database
 - Customers can add items, edit quantities, and review their order.
 - **Place order** validates menu prices on Supabase and saves the order plus its items.
 - The app shows a confirmation number after Supabase accepts the order.
+- The confirmation screen refreshes the order status while it is open.
 
 Payment and the staff kitchen dashboard are the next MVP features.
 
