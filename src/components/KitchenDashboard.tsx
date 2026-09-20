@@ -49,6 +49,21 @@ export function KitchenDashboard() {
     if (isStaff) loadOrders();
   }, [isStaff]);
 
+  useEffect(() => {
+    if (!isStaff || !supabase) return;
+
+    const client = supabase;
+
+    const channel = client
+      .channel('kitchen-order-queue')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, loadOrders)
+      .subscribe();
+
+    return () => {
+      client.removeChannel(channel);
+    };
+  }, [isStaff]);
+
   const requestSignInLink = async () => {
     if (!email.trim()) return;
     setMessage('Sending your secure sign-in link…');

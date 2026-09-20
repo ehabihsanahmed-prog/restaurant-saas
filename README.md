@@ -34,6 +34,8 @@ Payment and the staff kitchen dashboard are the next MVP features.
 
 Open `http://localhost:8081/?mode=kitchen` in the browser preview, or add `?mode=kitchen` to the Expo link. It has a basic secure staff sign-in screen and an order queue. Staff records are protected by Supabase Row Level Security, so a customer cannot open another restaurant's orders.
 
+New orders appear automatically in the queue once the real-time migration has been applied.
+
 Before a real staff member can use the queue:
 
 1. Run [`supabase/migrations/20260920_order_updates.sql`](supabase/migrations/20260920_order_updates.sql) in the Supabase SQL Editor.
