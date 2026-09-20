@@ -14,6 +14,6 @@ An Expo and TypeScript restaurant ordering app. The current customer flow is men
 2. In Supabase SQL Editor, run `supabase/schema.sql`.
 3. Copy `.env.example` to `.env` and add your project URL and publishable anon key.
 4. Add a restaurant, a dining table, and menu items in Supabase.
-5. Replace `TABLE_CODE` in `App.tsx` with the table's `public_code`.
+5. Create a QR code containing `restaurant-saas://menu?table=<public_code>`. The app reads the table code from that link automatically.
 
 The app falls back to sample menu data until the environment values and database records are ready.

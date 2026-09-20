@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPublicMenu } from './src/lib/restaurant';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
-const TABLE_CODE = 'saffron-table-07';
+const FALLBACK_TABLE_CODE = 'saffron-table-07';
 
 const demoMenuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
@@ -12,18 +13,29 @@ const demoMenuItems: MenuItem[] = [
   { id: 'veg-biryani', name: 'Royal Veg Biryani', description: 'Fragrant basmati rice, vegetables, raita', price: 269, category: 'Mains' },
 ];
 
+function getTableCodeFromUrl(url: string | null): string {
+  if (!url) return FALLBACK_TABLE_CODE;
+
+  const tableCode = Linking.parse(url).queryParams?.table;
+  return typeof tableCode === 'string' && tableCode.length > 0
+    ? tableCode
+    : FALLBACK_TABLE_CODE;
+}
+
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+  const linkedUrl = Linking.useLinkingURL();
+  const tableCode = getTableCodeFromUrl(linkedUrl);
 
   useEffect(() => {
-    getPublicMenu(TABLE_CODE).then((databaseMenu) => {
+    getPublicMenu(tableCode).then((databaseMenu) => {
       if (databaseMenu && databaseMenu.length > 0) {
         setMenu(databaseMenu);
       }
     });
-  }, []);
+  }, [tableCode]);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
