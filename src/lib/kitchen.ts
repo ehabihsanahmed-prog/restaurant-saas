@@ -52,5 +52,10 @@ export async function sendKitchenSignInLink(email: string): Promise<string | nul
     options: { emailRedirectTo: 'restaurant-saas://menu?mode=kitchen' },
   });
 
-  return error ? 'Could not send the sign-in link. Check the email address and try again.' : null;
+  if (!error) return null;
+  if (error.message.toLowerCase().includes('rate limit')) {
+    return 'Supabase has temporarily limited sign-in emails for this project. Please wait a while before trying again.';
+  }
+
+  return 'Could not send the sign-in link. Check the email address and try again.';
 }

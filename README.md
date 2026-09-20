@@ -53,6 +53,8 @@ where restaurants.name = 'Saffron House';
 
 That is a one-time setup. Afterwards, the staff member can see and update only Saffron House orders.
 
+If Supabase shows an email rate-limit message, wait before requesting another link. The app will display the same reason instead of treating it as an incorrect email address.
+
 ## Generate a table QR code
 
 Staff open `http://localhost:8081/?mode=qr-manager` to see their active tables and generate a different QR for each one. For a single known table, `http://localhost:8081/?mode=qr&table=saffron-table-07` opens that QR directly. A customer’s phone camera scans the code and opens the menu link; the app then uses the encoded table code to load the correct restaurant, table, and menu.
