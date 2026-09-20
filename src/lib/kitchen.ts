@@ -5,6 +5,7 @@ export type KitchenOrder = {
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
   total: number;
   estimated_minutes: number | null;
+  customer_note: string | null;
   created_at: string;
   dining_tables: { table_number: string } | null;
   order_items: { item_name: string; quantity: number }[];
@@ -15,7 +16,7 @@ export async function getKitchenOrders(): Promise<KitchenOrder[]> {
 
   const { data, error } = await supabase
     .from('orders')
-    .select('id, status, total, estimated_minutes, created_at, dining_tables(table_number), order_items(item_name, quantity)')
+    .select('id, status, total, estimated_minutes, customer_note, created_at, dining_tables(table_number), order_items(item_name, quantity)')
     .in('status', ['pending', 'confirmed', 'preparing', 'ready'])
     .order('created_at', { ascending: false });
 

@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createOrder, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
@@ -40,6 +40,7 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+  const [orderNote, setOrderNote] = useState('');
   const [restaurantName, setRestaurantName] = useState(FALLBACK_RESTAURANT_NAME);
   const [tableNumber, setTableNumber] = useState(FALLBACK_TABLE_NUMBER);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
@@ -135,7 +136,7 @@ export default function App() {
 
     setIsSubmittingOrder(true);
     setOrderError(null);
-    const result = await createOrder(tableCode, sessionId, cart);
+    const result = await createOrder(tableCode, sessionId, cart, orderNote);
     setIsSubmittingOrder(false);
 
     if (result.error || !result.orderId) {
@@ -149,6 +150,7 @@ export default function App() {
     setCustomerOrderStatus('pending');
     setEstimatedMinutes(20);
     setCart([]);
+    setOrderNote('');
   };
 
   if (mode === 'kitchen') return <KitchenDashboard />;
@@ -215,6 +217,16 @@ export default function App() {
               <View style={styles.billDivider} />
               <View style={styles.billRow}><Text style={styles.billTotalLabel}>Estimated total</Text><Text style={styles.billTotal}>Rs. {orderTotal}</Text></View>
             </View>
+            <Text style={styles.noteLabel}>Kitchen note (optional)</Text>
+            <TextInput
+              maxLength={300}
+              multiline
+              onChangeText={setOrderNote}
+              placeholder="Example: less spicy, no onions"
+              placeholderTextColor="#8A918D"
+              style={styles.noteInput}
+              value={orderNote}
+            />
             {orderError ? <Text style={styles.orderError}>{orderError}</Text> : null}
 
             <Pressable
@@ -311,6 +323,8 @@ const styles = StyleSheet.create({
   billDivider: { backgroundColor: '#F0E6DC', height: 1, marginVertical: 12 },
   billTotalLabel: { color: '#1D2723', fontSize: 16, fontWeight: '800' },
   billTotal: { color: '#C86532', fontSize: 18, fontWeight: '800' },
+  noteLabel: { color: '#353A37', fontSize: 14, fontWeight: '800', marginLeft: 3, marginTop: 20 },
+  noteInput: { backgroundColor: '#FFFFFF', borderColor: '#E7DDD2', borderRadius: 13, borderWidth: 1, color: '#1D2723', fontSize: 14, lineHeight: 20, marginTop: 8, minHeight: 74, padding: 13, textAlignVertical: 'top' },
   orderError: { color: '#B42318', fontSize: 14, fontWeight: '700', marginTop: 15, textAlign: 'center' },
   placeOrderButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 14, marginTop: 18, paddingVertical: 17 },
   placeOrderButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },

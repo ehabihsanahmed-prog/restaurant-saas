@@ -51,6 +51,7 @@ create table public.orders (
   session_id uuid not null,
   status public.order_status not null default 'pending',
   total numeric(10, 2) not null check (total >= 0),
+  customer_note text check (char_length(customer_note) <= 300),
   estimated_minutes integer,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -135,7 +136,8 @@ $$;
 create function public.create_order_from_table(
   p_table_code text,
   p_session_id uuid,
-  p_items jsonb
+  p_items jsonb,
+  p_note text default null
 )
 returns uuid
 language plpgsql
@@ -177,8 +179,8 @@ begin
     raise exception 'No valid menu items were supplied';
   end if;
 
-  insert into public.orders (restaurant_id, table_id, session_id, total, estimated_minutes)
-  values (v_table.restaurant_id, v_table.id, p_session_id, v_total, 20)
+  insert into public.orders (restaurant_id, table_id, session_id, total, customer_note, estimated_minutes)
+  values (v_table.restaurant_id, v_table.id, p_session_id, v_total, nullif(trim(p_note), ''), 20)
   returning id into v_order_id;
 
   insert into public.order_items (order_id, menu_item_id, item_name, unit_price, quantity)
@@ -198,4 +200,4 @@ end;
 $$;
 
 grant execute on function public.get_public_menu_for_table(text) to anon, authenticated;
-grant execute on function public.create_order_from_table(text, uuid, jsonb) to anon, authenticated;
+grant execute on function public.create_order_from_table(text, uuid, jsonb, text) to anon, authenticated;

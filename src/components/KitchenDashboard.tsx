@@ -122,6 +122,7 @@ export function KitchenDashboard() {
               <Text style={styles.status}>{order.status}</Text>
             </View>
             {order.order_items.map((item) => <Text key={`${order.id}-${item.item_name}`} style={styles.item}>{item.quantity}× {item.item_name}</Text>)}
+            {order.customer_note ? <View style={styles.note}><Text style={styles.noteTitle}>CUSTOMER NOTE</Text><Text style={styles.noteText}>{order.customer_note}</Text></View> : null}
             <Pressable style={styles.action} onPress={() => advanceOrder(order)}>
               <Text style={styles.actionText}>{actionLabel[order.status]}</Text>
             </Pressable>
@@ -146,6 +147,9 @@ const styles = StyleSheet.create({
   orderId: { color: '#8A7566', fontSize: 11, fontWeight: '700', marginTop: 3 },
   status: { backgroundColor: '#E7F0E9', borderRadius: 12, color: '#276051', fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 5, textTransform: 'uppercase' },
   item: { color: '#353A37', fontSize: 15, lineHeight: 23 },
+  note: { backgroundColor: '#FFF3DF', borderRadius: 10, marginTop: 12, padding: 11 },
+  noteTitle: { color: '#A16B3A', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  noteText: { color: '#564B42', fontSize: 14, lineHeight: 20, marginTop: 4 },
   action: { alignItems: 'center', backgroundColor: '#C86532', borderRadius: 11, marginTop: 15, paddingVertical: 12 },
   actionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   empty: { color: '#706861', fontSize: 15, paddingTop: 35, textAlign: 'center' },

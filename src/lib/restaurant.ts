@@ -58,6 +58,7 @@ export async function createOrder(
   tableCode: string,
   sessionId: string,
   cart: CartItem[],
+  note: string,
 ): Promise<{ orderId: string | null; error: string | null }> {
   if (!supabase) {
     return { orderId: null, error: 'The ordering service is not configured yet.' };
@@ -67,6 +68,7 @@ export async function createOrder(
     p_table_code: tableCode,
     p_session_id: sessionId,
     p_items: cart.map((item) => ({ menu_item_id: item.id, quantity: item.quantity })),
+    p_note: note.trim() || null,
   });
 
   if (error) {
