@@ -68,3 +68,5 @@ Staff open `http://localhost:8081/?mode=manage` to see their order summary and r
 ## Payment options
 
 Restaurant owners can enable or disable **Pay at counter** and **UPI / Razorpay** independently in the manager. Customers see only the enabled methods. Razorpay checkout itself must use a secure server-side order creation endpoint and each restaurant’s Razorpay account keys; never add a Razorpay secret to the mobile app.
+
+Restaurant owners connect their own Razorpay account in the manager using a Key ID and Key Secret. The secret is sent only to a server-side Edge Function, verified with Razorpay, encrypted with the server-only `PAYMENT_CREDENTIALS_ENCRYPTION_KEY`, and never returned to the app.

@@ -4,6 +4,7 @@ import type { RestaurantTable } from './tables';
 
 export type RestaurantProfile = { id: string; name: string; accepts_razorpay: boolean; accepts_pay_at_counter: boolean };
 export type RestaurantMetrics = { totalOrders: number; activeOrders: number; revenue: number };
+export type RazorpaySetupStatus = { isConfigured: boolean; mode: 'test' | 'live'; keySuffix: string };
 export type RestaurantOrderHistoryItem = {
   id: string;
   status: string;
@@ -29,6 +30,19 @@ export async function updatePaymentOptions(restaurantId: string, options: Pick<R
   if (!supabase) return 'The restaurant service is not configured yet.';
   const { error } = await supabase.from('restaurants').update(options).eq('id', restaurantId);
   return error ? 'Could not save payment settings. Please try again.' : null;
+}
+
+export async function getRazorpaySetupStatus(restaurantId: string): Promise<RazorpaySetupStatus | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_razorpay_setup_status', { p_restaurant_id: restaurantId });
+  if (error || !data?.[0]) return null;
+  return { isConfigured: data[0].is_configured, mode: data[0].mode, keySuffix: data[0].key_id_suffix };
+}
+
+export async function configureRazorpay(restaurantId: string, keyId: string, keySecret: string): Promise<string | null> {
+  if (!supabase) return 'The restaurant service is not configured yet.';
+  const { data, error } = await supabase.functions.invoke('configure-razorpay', { body: { restaurantId, keyId: keyId.trim(), keySecret } });
+  return error || data?.error ? (data?.error ?? 'Could not connect Razorpay. Please try again.') : null;
 }
 
 export async function getManagedMenu(): Promise<MenuItem[]> {
