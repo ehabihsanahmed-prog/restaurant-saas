@@ -3,11 +3,13 @@ import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { createOrder, getCustomerOrderStatus, getPublicMenu, type CustomerOrderStatus } from './src/lib/restaurant';
+import { createOrder, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
+const FALLBACK_RESTAURANT_NAME = 'Saffron House';
+const FALLBACK_TABLE_NUMBER = '07';
 const SESSION_ID_KEY = 'restaurant-saas/session-id';
 const ACTIVE_ORDER_KEY = 'restaurant-saas/active-order-id';
 
@@ -38,6 +40,8 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+  const [restaurantName, setRestaurantName] = useState(FALLBACK_RESTAURANT_NAME);
+  const [tableNumber, setTableNumber] = useState(FALLBACK_TABLE_NUMBER);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
@@ -53,6 +57,12 @@ export default function App() {
     getPublicMenu(tableCode).then((databaseMenu) => {
       if (databaseMenu && databaseMenu.length > 0) {
         setMenu(databaseMenu);
+      }
+    });
+    getPublicTableContext(tableCode).then((context) => {
+      if (context) {
+        setRestaurantName(context.restaurantName);
+        setTableNumber(context.tableNumber);
       }
     });
   }, [tableCode]);
@@ -150,7 +160,7 @@ export default function App() {
         <View style={styles.confirmationContent}>
           <Text style={styles.confirmationEmoji}>🎉</Text>
           <Text style={styles.confirmationTitle}>{customerOrderStatus === 'ready' ? 'Your food is ready!' : 'Order received!'}</Text>
-          <Text style={styles.confirmationText}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? 'The kitchen has finished your order. It will be brought to Table 07 shortly.' : 'The kitchen has been notified. We’ll bring your food to Table 07 soon.'}</Text>
+          <Text style={styles.confirmationText}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? `The kitchen has finished your order. It will be brought to Table ${tableNumber} shortly.` : `The kitchen has been notified. We’ll bring your food to Table ${tableNumber} soon.`}</Text>
           <View style={styles.orderNumberCard}>
             <Text style={styles.orderNumberLabel}>ORDER NUMBER</Text>
             <Text style={styles.orderNumber}>#{activeOrderId.slice(0, 8).toUpperCase()}</Text>
@@ -168,7 +178,7 @@ export default function App() {
               <Text style={styles.backButton}>‹ Menu</Text>
             </Pressable>
             <Text style={styles.orderTitle}>Your order</Text>
-            <Text style={styles.orderSubtitle}>Saffron House · Table 07</Text>
+            <Text style={styles.orderSubtitle}>{restaurantName} · Table {tableNumber}</Text>
           </View>
 
           <View style={styles.orderBody}>
@@ -219,8 +229,8 @@ export default function App() {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <Text style={styles.tableLabel}>TABLE 07</Text>
-          <Text style={styles.restaurantName}>Saffron House</Text>
+          <Text style={styles.tableLabel}>TABLE {tableNumber}</Text>
+          <Text style={styles.restaurantName}>{restaurantName}</Text>
           <Text style={styles.welcome}>Good evening. What are you in the mood for?</Text>
         </View>
 

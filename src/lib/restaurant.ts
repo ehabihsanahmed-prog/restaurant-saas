@@ -9,6 +9,11 @@ type PublicMenuRow = {
   category: string;
 };
 
+export type PublicTableContext = {
+  restaurantName: string;
+  tableNumber: string;
+};
+
 export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
 
 type CustomerOrderStatusRow = {
@@ -33,6 +38,20 @@ export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | nul
     description: item.description ?? '',
     price: Number(item.price),
   }));
+}
+
+export async function getPublicTableContext(tableCode: string): Promise<PublicTableContext | null> {
+  if (!supabase) return null;
+
+  const { data, error } = await supabase.rpc('get_public_table_context', {
+    p_table_code: tableCode,
+  });
+
+  if (error || !data?.[0]) return null;
+  return {
+    restaurantName: data[0].restaurant_name,
+    tableNumber: data[0].table_number,
+  };
 }
 
 export async function createOrder(

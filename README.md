@@ -21,6 +21,7 @@ The app falls back to sample menu data until the environment values and database
 ## What works today
 
 - A QR/table link selects the restaurant menu.
+- The scanned table code also supplies the restaurant name and table number shown to the customer.
 - Customers can add items, edit quantities, and review their order.
 - **Place order** validates menu prices on Supabase and saves the order plus its items.
 - The app shows a confirmation number after Supabase accepts the order.
