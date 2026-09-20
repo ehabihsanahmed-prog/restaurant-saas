@@ -1,4 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 type MenuItem = {
@@ -9,6 +10,10 @@ type MenuItem = {
   category: string;
 };
 
+type CartItem = MenuItem & {
+  quantity: number;
+};
+
 const menuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
   { id: 'butter-chicken', name: 'Butter Chicken', description: 'Creamy tomato curry with tender chicken', price: 349, category: 'Mains' },
@@ -16,6 +21,25 @@ const menuItems: MenuItem[] = [
 ];
 
 export default function App() {
+  const [cart, setCart] = useState<CartItem[]>([]);
+
+  const addToCart = (menuItem: MenuItem) => {
+    setCart((currentCart) => {
+      const itemAlreadyInCart = currentCart.find((item) => item.id === menuItem.id);
+
+      if (itemAlreadyInCart) {
+        return currentCart.map((item) =>
+          item.id === menuItem.id ? { ...item, quantity: item.quantity + 1 } : item,
+        );
+      }
+
+      return [...currentCart, { ...menuItem, quantity: 1 }];
+    });
+  };
+
+  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const orderTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
+
   return (
     <View style={styles.app}>
       <StatusBar style="light" />
@@ -36,7 +60,7 @@ export default function App() {
           </View>
 
           {menuItems.map((item) => (
-            <Pressable key={item.id} style={styles.menuCard}>
+            <Pressable key={item.id} style={styles.menuCard} onPress={() => addToCart(item)}>
               <View style={styles.dishImage}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
               <View style={styles.itemDetails}>
                 <Text style={styles.category}>{item.category}</Text>
@@ -44,15 +68,18 @@ export default function App() {
                 <Text style={styles.description}>{item.description}</Text>
                 <Text style={styles.price}>Rs. {item.price}</Text>
               </View>
-              <Text style={styles.addButton}>+</Text>
+              <View style={styles.addButton}><Text style={styles.addButtonText}>+</Text></View>
             </Pressable>
           ))}
         </View>
       </ScrollView>
 
       <Pressable style={styles.cartButton}>
-        <Text style={styles.cartText}>View order</Text>
-        <Text style={styles.cartCount}>0 items</Text>
+        <View>
+          <Text style={styles.cartText}>View order</Text>
+          <Text style={styles.cartCount}>{itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
+        </View>
+        <Text style={styles.cartTotal}>Rs. {orderTotal}</Text>
       </Pressable>
     </View>
   );
@@ -79,8 +106,10 @@ const styles = StyleSheet.create({
   itemName: { color: '#1D2723', fontSize: 16, fontWeight: '800', marginTop: 2 },
   description: { color: '#706861', fontSize: 12, lineHeight: 17, marginTop: 3 },
   price: { color: '#183C35', fontSize: 14, fontWeight: '800', marginTop: 6 },
-  addButton: { color: '#FFFFFF', backgroundColor: '#183C35', borderRadius: 16, fontSize: 22, height: 32, lineHeight: 29, overflow: 'hidden', textAlign: 'center', width: 32 },
+  addButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
+  addButtonText: { color: '#FFFFFF', fontSize: 22, lineHeight: 27 },
   cartButton: { alignItems: 'center', backgroundColor: '#C86532', borderRadius: 16, bottom: 22, flexDirection: 'row', justifyContent: 'space-between', left: 20, paddingHorizontal: 20, paddingVertical: 17, position: 'absolute', right: 20 },
   cartText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   cartCount: { color: '#FFE9DC', fontSize: 13, fontWeight: '700' },
+  cartTotal: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
 });
