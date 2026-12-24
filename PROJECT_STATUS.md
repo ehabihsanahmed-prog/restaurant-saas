@@ -7,6 +7,7 @@ Updated: 2026-12-24
 - Expo and TypeScript customer menu with table-specific QR links, cart, order notes, order confirmation, and order status refresh.
 - Offline demo mode with persistent local sample data, customer ordering, staff kitchen flow, restaurant tools, table QR links, and platform subscription controls; it works without Supabase credentials.
 - Three customer menu themes, with a dark Ember palette as the default and Saffron and Garden alternatives.
+- Demo hub linking the customer, kitchen, restaurant manager, QR manager, and platform admin views.
 - Supabase-backed multi-tenant restaurant, menu, dining table, and order data protected with Row Level Security.
 - Staff sign-in, a live kitchen queue, order status updates, and restaurant menu/table management.
 - Menu item editing and availability controls for restaurant staff.

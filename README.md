@@ -8,14 +8,14 @@ An Expo and TypeScript restaurant ordering app. The current customer flow is men
 2. Start Expo with `npm start`.
 3. Scan the QR code in Expo Go, or open the web option shown in the terminal.
 
-If no `.env` file is present, the app starts in offline demo mode and needs no Supabase account or paid API. Open the customer menu at `/?table=saffron-table-07`, the kitchen at `/?mode=kitchen`, restaurant tools at `/?mode=manage`, the QR manager at `/?mode=qr-manager`, and platform controls at `/?mode=platform-admin`. Demo changes and orders persist on the device. The customer menu starts with the dark Ember theme; tap the theme control to cycle through Ember, Saffron, and Garden.
+If no `.env` file is present, the app starts in offline demo mode and needs no Supabase account. Open `/?mode=demo` to reach the customer menu, kitchen, restaurant manager, QR manager, and platform controls. Demo changes and orders persist on the device. The customer menu starts with the dark Ember theme; tap the theme control to cycle through Ember, Saffron, and Garden.
 
 - Staff sign-in: `demo@tablemate.local` / `demo1234`
 - Platform administrator: `admin@tablemate.local` / `admin1234`
 
 ## Free hosted demo
 
-GitHub Actions builds the web export for the repository path and publishes it with GitHub Pages after each push to `main`. The repository is public and Pages is configured to publish from GitHub Actions. The customer menu link is `https://ehabihsanahmed-prog.github.io/restaurant-saas/?table=saffron-table-07`.
+GitHub Actions builds the web export for the repository path and publishes it with GitHub Pages after each push to `main`. The repository is public and Pages is configured to publish from GitHub Actions. The [demo hub](https://ehabihsanahmed-prog.github.io/restaurant-saas/?mode=demo) links to all demo spaces; the [customer menu](https://ehabihsanahmed-prog.github.io/restaurant-saas/?table=saffron-table-07) opens Table 07 directly.
 
 Use the platform demo account to change Saffron House's plan or pause access. Use the staff account for the kitchen, QR manager, and menu manager. Place a customer order in one browser tab, open the kitchen in another, and advance the ticket to see customer status update. These demo accounts are local-only examples and do not authenticate against Supabase.
 

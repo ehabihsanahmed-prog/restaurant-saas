@@ -10,6 +10,7 @@ import { TableQrManager } from './src/components/TableQrManager';
 import { RestaurantManager } from './src/components/RestaurantManager';
 import { AiWaiter } from './src/components/AiWaiter';
 import { PlatformAdminDashboard } from './src/components/PlatformAdminDashboard';
+import { DemoHub } from './src/components/DemoHub';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 import { isSupabaseConfigured } from './src/lib/supabase';
 import { getRestaurantTheme, restaurantThemes } from './src/lib/themes';
@@ -278,6 +279,7 @@ export default function App() {
   if (mode === 'qr-manager') return <TableQrManager />;
   if (mode === 'manage') return <RestaurantManager />;
   if (mode === 'platform-admin') return <PlatformAdminDashboard />;
+  if (mode === 'demo') return <DemoHub />;
 
   if (isRestaurantUnavailable) return (
     <View style={[styles.unavailableScreen, { backgroundColor: theme.background }]}>
