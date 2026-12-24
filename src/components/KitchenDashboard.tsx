@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getKitchenOrders, signInStaffWithPassword, updateOrderStatus, type KitchenOrder } from '../lib/kitchen';
 import { supabase } from '../lib/supabase';
@@ -117,6 +118,7 @@ export function KitchenDashboard() {
         <Pressable style={styles.primaryButton} onPress={signIn}>
           <Text style={styles.primaryButtonText}>Sign in to kitchen</Text>
         </Pressable>
+        <Pressable onPress={() => { if (typeof window !== 'undefined') void Linking.openURL(`${window.location.origin}${window.location.pathname}?mode=reset-password`); }}><Text style={styles.helpText}>Forgot password? Verify by email</Text></Pressable>
         <Text style={styles.helpText}>Your first owner account is created during restaurant onboarding. Staff sign-ins do not send an email every time.</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
       </View>

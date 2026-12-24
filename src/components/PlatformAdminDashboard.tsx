@@ -78,6 +78,7 @@ export function PlatformAdminDashboard() {
       <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="admin@example.com" placeholderTextColor="#8A918D" style={styles.input} value={email} />
       <TextInput autoComplete="current-password" onChangeText={setPassword} placeholder="Password" placeholderTextColor="#8A918D" secureTextEntry style={styles.input} value={password} />
       <Pressable style={styles.primaryButton} onPress={signIn}><Text style={styles.primaryButtonText}>Sign in to platform controls</Text></Pressable>
+      <Pressable onPress={() => { if (typeof window !== 'undefined') void Linking.openURL(`${window.location.origin}${window.location.pathname}?mode=reset-password`); }}><Text style={styles.message}>Forgot password? Verify by email</Text></Pressable>
       {message ? <Text style={styles.message}>{message}</Text> : null}
     </View>
   );

@@ -171,6 +171,18 @@ export async function getDemoOrderStatus(orderId: string, sessionId: string) {
   return order ? { status: order.status, estimated_minutes: order.estimated_minutes } : null;
 }
 
+export async function getDemoSessionBill(tableCode: string, sessionId: string) {
+  const state = await getDemoState();
+  const orders = state.orders.filter((order) => order.table_code === tableCode && order.session_id === sessionId && order.payment_method === 'counter');
+  const grouped = new Map<string, { item_name: string; unit_price: number; quantity: number }>();
+  for (const order of orders) for (const item of order.items) {
+    const key = `${item.item_name}/${item.unit_price}`;
+    const previous = grouped.get(key);
+    grouped.set(key, { item_name: item.item_name, unit_price: item.unit_price, quantity: (previous?.quantity ?? 0) + item.quantity });
+  }
+  return [...grouped.values()];
+}
+
 export async function getDemoKitchenOrders() {
   const state = await getDemoState();
   return state.orders.filter((order) => order.restaurant_id === PRIMARY_ID && ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status))
@@ -248,6 +260,13 @@ export async function updateDemoMenuItem(itemId: string, item: Pick<MenuItem, 'n
   const state = await getDemoState();
   if (!state.menu.some((candidate) => candidate.id === itemId)) return 'Menu item not found.';
   await saveDemoState({ ...state, menu: state.menu.map((candidate) => candidate.id === itemId ? { ...candidate, ...item, name: item.name.trim(), description: item.description.trim(), category: item.category.trim(), preparationMinutes: item.preparationMinutes ?? candidate.preparationMinutes ?? 15 } : candidate) });
+  return null;
+}
+
+export async function deleteDemoMenuItem(itemId: string): Promise<string | null> {
+  const state = await getDemoState();
+  if (!state.menu.some((candidate) => candidate.id === itemId)) return 'Menu item not found.';
+  await saveDemoState({ ...state, menu: state.menu.filter((candidate) => candidate.id !== itemId) });
   return null;
 }
 

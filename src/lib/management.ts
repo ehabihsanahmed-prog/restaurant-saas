@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { addDemoMenuItem, addDemoTable, getDemoMenu, getDemoMetrics, getDemoOrderHistory, getDemoRestaurantProfile, updateDemoMenuItem, updateDemoPaymentOptions } from './demo';
+import { addDemoMenuItem, addDemoTable, deleteDemoMenuItem, getDemoMenu, getDemoMetrics, getDemoOrderHistory, getDemoRestaurantProfile, updateDemoMenuItem, updateDemoPaymentOptions } from './demo';
 import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTable } from './tables';
 
@@ -141,6 +141,12 @@ export async function updateMenuItem(
     preparation_minutes: item.preparationMinutes ?? 15,
   }).eq('id', itemId).eq('restaurant_id', restaurantId);
   return error ? 'Could not update this menu item. Check the details and try again.' : null;
+}
+
+export async function deleteMenuItem(restaurantId: string, itemId: string): Promise<string | null> {
+  if (!supabase) return deleteDemoMenuItem(itemId);
+  const { error } = await supabase.from('menu_items').delete().eq('id', itemId).eq('restaurant_id', restaurantId);
+  return error ? 'This item is in order history and cannot be deleted. Mark it unavailable instead.' : null;
 }
 
 export type { RestaurantTable };

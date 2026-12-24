@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createElement, useEffect, useState } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { createOrder, createRazorpayCheckout, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, verifyRazorpayPayment, type CustomerOrderStatus } from './src/lib/restaurant';
+import { createOrder, createRazorpayCheckout, getCustomerOrderStatus, getCustomerSessionBill, getPublicMenu, getPublicTableContext, verifyRazorpayPayment, type CustomerBillItem, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import { TableQrCodeScreen } from './src/components/TableQrCodeScreen';
 import { TableQrManager } from './src/components/TableQrManager';
@@ -12,6 +12,7 @@ import { AiWaiter } from './src/components/AiWaiter';
 import { PlatformAdminDashboard } from './src/components/PlatformAdminDashboard';
 import { DemoHub } from './src/components/DemoHub';
 import { DemoPageShell, DemoPageSwitcher } from './src/components/DemoPageSwitcher';
+import { PasswordRecovery } from './src/components/PasswordRecovery';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 import { isSupabaseConfigured } from './src/lib/supabase';
 import { getRestaurantTheme, restaurantThemes } from './src/lib/themes';
@@ -19,8 +20,8 @@ import { getRestaurantTheme, restaurantThemes } from './src/lib/themes';
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
 const FALLBACK_RESTAURANT_NAME = 'Saffron House';
 const FALLBACK_TABLE_NUMBER = '07';
-const SESSION_ID_KEY = 'restaurant-saas/session-id';
-const ACTIVE_ORDER_KEY = 'restaurant-saas/active-order-id';
+const customerSessionKey = (tableCode: string) => `restaurant-saas/session-id/${tableCode}`;
+const activeOrderKey = (tableCode: string) => `restaurant-saas/active-order-id/${tableCode}`;
 const THEME_KEY = 'restaurant-saas/customer-theme';
 
 type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -96,6 +97,7 @@ export default function App() {
   const [isViewingOrder, setIsViewingOrder] = useState(false);
   const [customerOrderStatus, setCustomerOrderStatus] = useState<CustomerOrderStatus>('pending');
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(20);
+  const [sessionBill, setSessionBill] = useState<CustomerBillItem[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestaurantUnavailable, setIsRestaurantUnavailable] = useState(false);
   const [themeId, setThemeId] = useState('ember');
@@ -103,6 +105,8 @@ export default function App() {
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
   const mode = Linking.parse(linkedUrl ?? '').queryParams?.mode;
+
+  if (mode === 'reset-password') return <PasswordRecovery />;
 
   useEffect(() => {
     AsyncStorage.getItem(THEME_KEY).then((savedTheme) => {
@@ -138,12 +142,12 @@ export default function App() {
 
   useEffect(() => {
     const restoreCustomerSession = async () => {
-      const savedSessionId = await AsyncStorage.getItem(SESSION_ID_KEY);
+      const savedSessionId = await AsyncStorage.getItem(customerSessionKey(tableCode));
       const nextSessionId = savedSessionId ?? createSessionId();
       setSessionId(nextSessionId);
-      if (!savedSessionId) await AsyncStorage.setItem(SESSION_ID_KEY, nextSessionId);
+      if (!savedSessionId) await AsyncStorage.setItem(customerSessionKey(tableCode), nextSessionId);
 
-      const savedOrderId = await AsyncStorage.getItem(ACTIVE_ORDER_KEY);
+      const savedOrderId = await AsyncStorage.getItem(activeOrderKey(tableCode));
       if (savedOrderId) {
         setActiveOrderId(savedOrderId);
         setIsViewingOrder(true);
@@ -151,7 +155,17 @@ export default function App() {
     };
 
     restoreCustomerSession();
-  }, []);
+  }, [tableCode]);
+
+  useEffect(() => {
+    setCart([]);
+    setActiveOrderId(null);
+    setIsViewingOrder(false);
+    setIsReviewingOrder(false);
+    setPendingPaymentOrderId(null);
+    setOrderError(null);
+    setPaymentCompleteMessage(null);
+  }, [tableCode]);
 
   useEffect(() => {
     if (!activeOrderId || !sessionId) return;
@@ -162,7 +176,7 @@ export default function App() {
         setCustomerOrderStatus(status.status);
         setEstimatedMinutes(subscriptionTier === 'normal' ? null : status.estimated_minutes);
         if (status.status === 'served' || status.status === 'cancelled') {
-          await AsyncStorage.removeItem(ACTIVE_ORDER_KEY);
+          await AsyncStorage.removeItem(activeOrderKey(tableCode));
         }
       }
     };
@@ -171,6 +185,12 @@ export default function App() {
     const timer = setInterval(refreshOrderStatus, 10_000);
     return () => clearInterval(timer);
   }, [activeOrderId, sessionId, subscriptionTier]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    getCustomerSessionBill(tableCode, sessionId).then(setSessionBill);
+  }, [tableCode, sessionId, activeOrderId]);
+  const sessionBillTotal = sessionBill.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
 
   const addToCart = (menuItem: MenuItem) => {
     setPendingPaymentOrderId(null);
@@ -252,7 +272,7 @@ export default function App() {
             setActiveOrderId(details.restaurantOrderId);
             setIsViewingOrder(false);
             setIsReviewingOrder(false);
-            await AsyncStorage.setItem(ACTIVE_ORDER_KEY, details.restaurantOrderId);
+            await AsyncStorage.setItem(activeOrderKey(tableCode), details.restaurantOrderId);
             setCustomerOrderStatus('pending');
             setEstimatedMinutes(null);
             setCart([]);
@@ -268,7 +288,7 @@ export default function App() {
 
       setActiveOrderId(orderId);
       setIsViewingOrder(true);
-      await AsyncStorage.setItem(ACTIVE_ORDER_KEY, orderId);
+      await AsyncStorage.setItem(activeOrderKey(tableCode), orderId);
       setCustomerOrderStatus('pending');
       setEstimatedMinutes(null);
       setCart([]);
@@ -310,7 +330,8 @@ export default function App() {
           </View>
           <View style={[styles.statusPill, { backgroundColor: theme.softAccent }]}><Text style={[styles.statusPillText, { color: theme.accent }]}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
           {subscriptionTier !== 'normal' && estimatedMinutes ? <Text style={[styles.estimate, { color: theme.muted }]}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
-          <Pressable style={[styles.newOrderButton, { backgroundColor: theme.accent }]} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); setActiveOrderId(null); void AsyncStorage.removeItem(ACTIVE_ORDER_KEY); }}>
+          {sessionBill.length ? <View style={[styles.sessionBill, { backgroundColor: theme.surface, borderColor: theme.border }]}><Text style={[styles.sessionBillTitle, { color: theme.text }]}>Running bill · this table visit</Text>{sessionBill.map((item) => <View key={`${item.item_name}-${item.unit_price}`} style={styles.sessionBillRow}><Text style={[styles.sessionBillName, { color: theme.muted }]}>{item.quantity} × {item.item_name}</Text><Text style={[styles.sessionBillAmount, { color: theme.text }]}>Rs. {item.quantity * item.unit_price}</Text></View>)}<View style={[styles.sessionBillRow, styles.sessionBillTotalRow]}><Text style={[styles.sessionBillTitle, { color: theme.text }]}>Unpaid total</Text><Text style={[styles.sessionBillTitle, { color: theme.accent }]}>Rs. {sessionBillTotal}</Text></View><Text style={[styles.estimate, { color: theme.muted }]}>Every order you place before settling the bill is added here.</Text></View> : null}
+          <Pressable style={[styles.newOrderButton, { backgroundColor: theme.accent }]} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); setActiveOrderId(null); void AsyncStorage.removeItem(activeOrderKey(tableCode)); }}>
             <Text style={[styles.newOrderButtonText, { color: theme.accentText }]}>Order more items</Text>
           </Pressable>
         </View>
@@ -470,6 +491,12 @@ const styles = StyleSheet.create({
   statusPill: { backgroundColor: '#E7F0E9', borderRadius: 15, marginTop: 17, paddingHorizontal: 14, paddingVertical: 7 },
   statusPillText: { color: '#276051', fontSize: 13, fontWeight: '800', textTransform: 'capitalize' },
   estimate: { color: '#706861', fontSize: 13, marginTop: 10 },
+  sessionBill: { borderRadius: 16, borderWidth: 1, marginTop: 18, maxWidth: 460, padding: 15, width: '100%' },
+  sessionBillTitle: { fontSize: 14, fontWeight: '800' },
+  sessionBillRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  sessionBillName: { flex: 1, fontSize: 13 },
+  sessionBillAmount: { fontSize: 13, fontWeight: '700' },
+  sessionBillTotalRow: { borderTopColor: '#E7DDD2', borderTopWidth: 1, marginTop: 13, paddingTop: 12 },
   newOrderButton: { backgroundColor: '#183C35', borderRadius: 14, marginTop: 26, paddingHorizontal: 25, paddingVertical: 14 },
   newOrderButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   emptyCart: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 36 },

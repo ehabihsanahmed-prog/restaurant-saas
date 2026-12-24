@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { createDemoOrder, getDemoOrderStatus, getDemoPublicMenu, getDemoPublicTableContext } from './demo';
+import { createDemoOrder, getDemoOrderStatus, getDemoPublicMenu, getDemoPublicTableContext, getDemoSessionBill } from './demo';
 import type { CartItem, MenuItem } from '../types/restaurant';
 
 type PublicMenuRow = {
@@ -24,6 +24,7 @@ export type PublicTableContext = {
 
 export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
 export type RazorpayCheckoutDetails = { keyId: string; gatewayOrderId: string; amount: number; currency: string; restaurantOrderId: string };
+export type CustomerBillItem = { item_name: string; unit_price: number; quantity: number };
 
 type CustomerOrderStatusRow = {
   status: CustomerOrderStatus;
@@ -123,4 +124,11 @@ export async function getCustomerOrderStatus(
 
   if (error || !data?.[0]) return null;
   return data[0] as CustomerOrderStatusRow;
+}
+
+export async function getCustomerSessionBill(tableCode: string, sessionId: string): Promise<CustomerBillItem[]> {
+  if (!supabase) return getDemoSessionBill(tableCode, sessionId);
+  const { data, error } = await supabase.rpc('get_customer_unpaid_bill', { p_table_code: tableCode, p_session_id: sessionId });
+  if (error) return [];
+  return (data ?? []).map((item: CustomerBillItem) => ({ item_name: item.item_name, unit_price: Number(item.unit_price), quantity: Number(item.quantity) }));
 }

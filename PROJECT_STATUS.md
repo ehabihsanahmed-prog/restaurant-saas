@@ -45,3 +45,7 @@ Updated: 2026-12-24
 - `npm ci` installed the locked dependency tree. `npm audit fix` applied non-forced compatible updates and removed the two critical advisories. Three moderate Expo/minimatch advisories remain; npm's only suggested fix is a breaking Expo downgrade, which was not applied.
 - The new Supabase SQL must be applied in the user's Supabase project before the subscription UI and access controls can operate.
 - Apply the new checkout migration and deploy the required Edge Functions before enabling Razorpay; the public static demo has no backend or merchant keys configured.
+- Customer sessions and active orders are now scoped by table QR. The customer sees a combined unpaid bill for orders added during the same table visit. A migration adds the tenant/table/session-scoped bill query.
+- Restaurant managers can enable/disable or remove menu items. Items already referenced by order history cannot be deleted; staff should mark those unavailable instead.
+- Kitchen, restaurant manager, and platform logins have email password recovery UI. Live recovery requires Supabase Auth email delivery and Pages redirect allowlist configuration; QR customers are guests, and SMS recovery is not configured.
+- Tenant tables and row-level security support separate restaurant data, but the demo manager currently operates only the Saffron House tenant. Restaurant onboarding, staff membership provisioning, and restaurant switching are not self-service yet.
