@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { signInStaffWithPassword } from '../lib/kitchen';
 import { getPlatformRestaurants, updatePlatformSubscription, type PlatformRestaurant, type SubscriptionStatus, type SubscriptionTier } from '../lib/platform';
 import { supabase } from '../lib/supabase';
+import { getDemoSignedInRole, signOutDemo } from '../lib/demo';
 
 const tiers: SubscriptionTier[] = ['normal', 'pro', 'premium'];
 const statuses: SubscriptionStatus[] = ['active', 'past_due', 'paused', 'cancelled'];
@@ -31,7 +32,10 @@ export function PlatformAdminDashboard() {
   };
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      void getDemoSignedInRole().then((role) => setSignedIn(role === 'platform-admin'));
+      return;
+    }
     supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session)));
     return () => listener.subscription.unsubscribe();
@@ -42,7 +46,7 @@ export function PlatformAdminDashboard() {
   const signIn = async () => {
     if (!email.trim() || !password) return;
     setMessage('Signing in…');
-    const error = await signInStaffWithPassword(email.trim(), password);
+    const error = await signInStaffWithPassword(email.trim(), password, 'platform-admin');
     if (error) setMessage(error);
   };
 
@@ -59,7 +63,8 @@ export function PlatformAdminDashboard() {
   };
 
   const signOut = async () => {
-    await supabase?.auth.signOut();
+    if (supabase) await supabase.auth.signOut();
+    else await signOutDemo();
     setRestaurants([]);
     setMessage(null);
   };

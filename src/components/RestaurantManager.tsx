@@ -4,6 +4,7 @@ import { signInStaffWithPassword } from '../lib/kitchen';
 import { addMenuItem, addRestaurantTable, configureRazorpay, getCurrentRestaurant, getManagedMenu, getRazorpaySetupStatus, getRestaurantMetrics, getRestaurantOrderHistory, updateMenuItem, updatePaymentOptions, type RazorpaySetupStatus, type RestaurantMetrics, type RestaurantOrderHistoryItem, type RestaurantProfile } from '../lib/management';
 import { supabase } from '../lib/supabase';
 import { getRestaurantTables, type RestaurantTable } from '../lib/tables';
+import { getDemoSignedInRole } from '../lib/demo';
 import type { MenuItem } from '../types/restaurant';
 
 export function RestaurantManager() {
@@ -41,7 +42,10 @@ export function RestaurantManager() {
   };
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      void getDemoSignedInRole().then((role) => setIsStaff(role === 'staff'));
+      return;
+    }
     supabase.auth.getSession().then(({ data }) => setIsStaff(Boolean(data.session)));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setIsStaff(Boolean(session)));
     return () => listener.subscription.unsubscribe();
@@ -52,7 +56,9 @@ export function RestaurantManager() {
   const signIn = async () => {
     if (!email.trim() || !password) return;
     setMessage('Signing in…');
-    setMessage(await signInStaffWithPassword(email.trim(), password));
+    const error = await signInStaffWithPassword(email.trim(), password);
+    setMessage(error);
+    if (!error && !supabase) setIsStaff(true);
   };
 
   const createTable = async () => {

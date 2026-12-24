@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { addDemoMenuItem, addDemoTable, getDemoMenu, getDemoMetrics, getDemoOrderHistory, getDemoRestaurantProfile, updateDemoMenuItem, updateDemoPaymentOptions } from './demo';
 import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTable } from './tables';
 
@@ -14,14 +15,14 @@ export type RestaurantOrderHistoryItem = {
 };
 
 export async function getCurrentRestaurant(): Promise<RestaurantProfile | null> {
-  if (!supabase) return null;
+  if (!supabase) return getDemoRestaurantProfile();
   const { data, error } = await supabase.rpc('get_staff_restaurant_profile');
   if (error || !data?.[0]) return null;
   return data[0] as RestaurantProfile;
 }
 
 export async function updatePaymentOptions(restaurantId: string, options: Pick<RestaurantProfile, 'accepts_razorpay' | 'accepts_pay_at_counter'>): Promise<string | null> {
-  if (!supabase) return 'The restaurant service is not configured yet.';
+  if (!supabase) return updateDemoPaymentOptions(options);
   const { error } = await supabase.from('restaurants').update(options).eq('id', restaurantId);
   return error ? 'Could not save payment settings. Please try again.' : null;
 }
@@ -40,18 +41,18 @@ export async function configureRazorpay(restaurantId: string, keyId: string, key
 }
 
 export async function getManagedMenu(): Promise<MenuItem[]> {
-  if (!supabase) return [];
+  if (!supabase) return getDemoMenu();
   const { data, error } = await supabase
     .from('menu_items')
-    .select('id, name, description, price, category, is_available')
+    .select('id, name, description, price, category, is_available, preparation_minutes')
     .order('category')
     .order('name');
   if (error) return [];
-  return (data ?? []).map((item) => ({ ...item, description: item.description ?? '', price: Number(item.price), isAvailable: item.is_available }));
+  return (data ?? []).map((item) => ({ ...item, description: item.description ?? '', price: Number(item.price), isAvailable: item.is_available, preparationMinutes: item.preparation_minutes }));
 }
 
 export async function getRestaurantMetrics(): Promise<RestaurantMetrics> {
-  if (!supabase) return { totalOrders: 0, activeOrders: 0, revenue: 0 };
+  if (!supabase) return getDemoMetrics();
   const { data, error } = await supabase.from('orders').select('status, total');
   if (error) return { totalOrders: 0, activeOrders: 0, revenue: 0 };
 
@@ -64,7 +65,7 @@ export async function getRestaurantMetrics(): Promise<RestaurantMetrics> {
 }
 
 export async function getRestaurantOrderHistory(): Promise<RestaurantOrderHistoryItem[]> {
-  if (!supabase) return [];
+  if (!supabase) return getDemoOrderHistory();
   const { data, error } = await supabase
     .from('orders')
     .select('id, status, total, created_at, dining_tables(table_number)')
@@ -80,16 +81,16 @@ export async function getRestaurantOrderHistory(): Promise<RestaurantOrderHistor
 }
 
 export async function addRestaurantTable(restaurantId: string, tableNumber: string): Promise<string | null> {
-  if (!supabase) return 'The restaurant service is not configured yet.';
+  if (!supabase) return addDemoTable(tableNumber);
   const { error } = await supabase.from('dining_tables').insert({ restaurant_id: restaurantId, table_number: tableNumber.trim() });
   return error ? 'Could not add that table. Table numbers must be unique.' : null;
 }
 
 export async function addMenuItem(
   restaurantId: string,
-  item: Pick<MenuItem, 'name' | 'description' | 'price' | 'category'> & { isAvailable?: boolean },
+  item: Pick<MenuItem, 'name' | 'description' | 'price' | 'category' | 'preparationMinutes'> & { isAvailable?: boolean },
 ): Promise<string | null> {
-  if (!supabase) return 'The restaurant service is not configured yet.';
+  if (!supabase) return addDemoMenuItem(item);
   const { error } = await supabase.from('menu_items').insert({
     restaurant_id: restaurantId,
     name: item.name.trim(),
@@ -97,6 +98,7 @@ export async function addMenuItem(
     price: item.price,
     category: item.category.trim(),
     is_available: item.isAvailable ?? true,
+    preparation_minutes: item.preparationMinutes ?? 15,
   });
   return error ? 'Could not add this menu item. Check the details and try again.' : null;
 }
@@ -104,15 +106,16 @@ export async function addMenuItem(
 export async function updateMenuItem(
   restaurantId: string,
   itemId: string,
-  item: Pick<MenuItem, 'name' | 'description' | 'price' | 'category'> & { isAvailable: boolean },
+  item: Pick<MenuItem, 'name' | 'description' | 'price' | 'category' | 'preparationMinutes'> & { isAvailable: boolean },
 ): Promise<string | null> {
-  if (!supabase) return 'The restaurant service is not configured yet.';
+  if (!supabase) return updateDemoMenuItem(itemId, item);
   const { error } = await supabase.from('menu_items').update({
     name: item.name.trim(),
     description: item.description.trim() || null,
     price: item.price,
     category: item.category.trim(),
     is_available: item.isAvailable,
+    preparation_minutes: item.preparationMinutes ?? 15,
   }).eq('id', itemId).eq('restaurant_id', restaurantId);
   return error ? 'Could not update this menu item. Check the details and try again.' : null;
 }

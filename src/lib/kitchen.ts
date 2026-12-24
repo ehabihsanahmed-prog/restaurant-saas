@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { getDemoKitchenOrders, setDemoOrderStatus, signInDemo, type DemoStatus } from './demo';
 
 export type KitchenOrder = {
   id: string;
@@ -12,7 +13,7 @@ export type KitchenOrder = {
 };
 
 export async function getKitchenOrders(): Promise<KitchenOrder[]> {
-  if (!supabase) return [];
+  if (!supabase) return getDemoKitchenOrders() as Promise<KitchenOrder[]>;
 
   const { data, error } = await supabase
     .from('orders')
@@ -38,14 +39,14 @@ export async function updateOrderStatus(
   orderId: string,
   status: KitchenOrder['status'],
 ): Promise<string | null> {
-  if (!supabase) return 'The kitchen service is not configured yet.';
+  if (!supabase) return await setDemoOrderStatus(orderId, status as DemoStatus) ? null : 'Could not update this demo order.';
 
   const { error } = await supabase.from('orders').update({ status }).eq('id', orderId);
   return error ? 'Could not update that order. Please try again.' : null;
 }
 
-export async function signInStaffWithPassword(email: string, password: string): Promise<string | null> {
-  if (!supabase) return 'The kitchen service is not configured yet.';
+export async function signInStaffWithPassword(email: string, password: string, role: 'staff' | 'platform-admin' = 'staff'): Promise<string | null> {
+  if (!supabase) return signInDemo(email, password, role);
 
   const { error } = await supabase.auth.signInWithPassword({
     email,

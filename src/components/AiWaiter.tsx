@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { answerMenuQuestion } from '../lib/menuAssistant';
 import type { MenuItem } from '../types/restaurant';
+import type { RestaurantTheme } from '../lib/themes';
 
 type Props = {
   menu: MenuItem[];
   onAddToCart: (item: MenuItem) => void;
+  theme: RestaurantTheme;
 };
 
 const quickPrompts = ['Spicy under ₹350', 'Something mild', 'A drink'];
 
-export function AiWaiter({ menu, onAddToCart }: Props) {
+export function AiWaiter({ menu, onAddToCart, theme }: Props) {
   const [question, setQuestion] = useState('');
   const [reply, setReply] = useState<ReturnType<typeof answerMenuQuestion> | null>(null);
 
@@ -22,19 +24,19 @@ export function AiWaiter({ menu, onAddToCart }: Props) {
   };
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
       <View style={styles.headingRow}>
-        <View style={styles.sparkle}><Text style={styles.sparkleText}>✦</Text></View>
+        <View style={[styles.sparkle, { backgroundColor: theme.accent }]}><Text style={[styles.sparkleText, { color: theme.accentText }]}>✦</Text></View>
         <View style={styles.headingCopy}>
-          <Text style={styles.title}>Ask the AI waiter</Text>
-          <Text style={styles.subtitle}>Tell me your mood, budget, or what you’d like to avoid.</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Ask the AI waiter</Text>
+          <Text style={[styles.subtitle, { color: theme.muted }]}>Tell me your mood, budget, or what you’d like to avoid.</Text>
         </View>
       </View>
 
       <View style={styles.promptRow}>
         {quickPrompts.map((prompt) => (
-          <Pressable key={prompt} onPress={() => ask(prompt)} style={styles.promptChip}>
-            <Text style={styles.promptText}>{prompt}</Text>
+          <Pressable key={prompt} onPress={() => ask(prompt)} style={[styles.promptChip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.promptText, { color: theme.accent }]}>{prompt}</Text>
           </Pressable>
         ))}
       </View>
@@ -47,32 +49,32 @@ export function AiWaiter({ menu, onAddToCart }: Props) {
           placeholder="e.g. Something filling under ₹400"
           placeholderTextColor="#8A918D"
           returnKeyType="send"
-          style={styles.input}
+          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
           value={question}
         />
-        <Pressable accessibilityLabel="Send question" onPress={() => ask()} style={styles.sendButton}>
-          <Text style={styles.sendText}>Ask</Text>
+        <Pressable accessibilityLabel="Send question" onPress={() => ask()} style={[styles.sendButton, { backgroundColor: theme.accent }]}>
+          <Text style={[styles.sendText, { color: theme.accentText }]}>Ask</Text>
         </Pressable>
       </View>
 
       {reply ? (
-        <View style={styles.reply}>
-          <Text style={styles.replyText}>{reply.message}</Text>
+        <View style={[styles.reply, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+          <Text style={[styles.replyText, { color: theme.muted }]}>{reply.message}</Text>
           {reply.recommendations.map((item) => (
-            <View key={item.id} style={styles.recommendation}>
+              <View key={item.id} style={[styles.recommendation, { borderTopColor: theme.border }]}>
               <View style={styles.itemCopy}>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text numberOfLines={2} style={styles.itemDescription}>{item.description || item.category}</Text>
+                <Text style={[styles.itemName, { color: theme.text }]}>{item.name}</Text>
+                <Text numberOfLines={2} style={[styles.itemDescription, { color: theme.muted }]}>{item.description || item.category}</Text>
               </View>
-              <Text style={styles.price}>₹{item.price}</Text>
-              <Pressable accessibilityLabel={`Add ${item.name} to order`} onPress={() => onAddToCart(item)} style={styles.addButton}>
-                <Text style={styles.addText}>＋</Text>
+              <Text style={[styles.price, { color: theme.accent }]}>₹{item.price}</Text>
+              <Pressable accessibilityLabel={`Add ${item.name} to order`} onPress={() => onAddToCart(item)} style={[styles.addButton, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.addText, { color: theme.accentText }]}>＋</Text>
               </Pressable>
             </View>
           ))}
         </View>
       ) : null}
-      <Text style={styles.localNote}>Menu-based suggestions · works without an AI API</Text>
+      <Text style={[styles.localNote, { color: theme.muted }]}>Menu-based suggestions · works without an AI API</Text>
     </View>
   );
 }

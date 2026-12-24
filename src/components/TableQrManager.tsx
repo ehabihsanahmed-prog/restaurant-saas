@@ -4,6 +4,8 @@ import QRCode from 'qrcode';
 import { signInStaffWithPassword } from '../lib/kitchen';
 import { supabase } from '../lib/supabase';
 import { getRestaurantTables, type RestaurantTable } from '../lib/tables';
+import { getDemoSignedInRole } from '../lib/demo';
+import { getTableMenuUrl } from '../lib/tableLinks';
 
 export function TableQrManager() {
   const [isStaff, setIsStaff] = useState(false);
@@ -22,7 +24,10 @@ export function TableQrManager() {
   };
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      void getDemoSignedInRole().then((role) => setIsStaff(role === 'staff'));
+      return;
+    }
     supabase.auth.getSession().then(({ data }) => setIsStaff(Boolean(data.session)));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setIsStaff(Boolean(session)));
     return () => listener.subscription.unsubscribe();
@@ -32,7 +37,7 @@ export function TableQrManager() {
 
   useEffect(() => {
     if (!selectedTable) return;
-    const menuLink = `restaurant-saas://menu?table=${encodeURIComponent(selectedTable.public_code)}`;
+    const menuLink = getTableMenuUrl(selectedTable.public_code);
     QRCode.toDataURL(menuLink, { color: { dark: '#183C35', light: '#FFF9F3' }, errorCorrectionLevel: 'M', margin: 2, width: 560 })
       .then(setQrImage)
       .catch(() => setQrImage(null));
@@ -43,6 +48,7 @@ export function TableQrManager() {
     setMessage('Signing in…');
     const error = await signInStaffWithPassword(email.trim(), password);
     setMessage(error);
+    if (!error && !supabase) setIsStaff(true);
   };
 
   if (!isStaff) {

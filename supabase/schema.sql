@@ -253,13 +253,13 @@ create policy "Staff can read order items" on public.order_items for select
 
 -- Customer-facing functions validate a QR table code first. Direct table reads remain blocked by RLS.
 create function public.get_public_menu_for_table(p_table_code text)
-returns table (id uuid, name text, description text, price numeric, category text)
+returns table (id uuid, name text, description text, price numeric, category text, preparation_minutes integer)
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select menu_items.id, menu_items.name, menu_items.description, menu_items.price, menu_items.category
+  select menu_items.id, menu_items.name, menu_items.description, menu_items.price, menu_items.category, menu_items.preparation_minutes
   from public.dining_tables
   join public.menu_items on menu_items.restaurant_id = dining_tables.restaurant_id
   join public.restaurants on restaurants.id = dining_tables.restaurant_id

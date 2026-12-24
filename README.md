@@ -8,6 +8,13 @@ An Expo and TypeScript restaurant ordering app. The current customer flow is men
 2. Start Expo with `npm start`.
 3. Scan the QR code in Expo Go, or open the web option shown in the terminal.
 
+If no `.env` file is present, the app starts in offline demo mode and needs no Supabase account or paid API. Open the customer menu at `/?table=saffron-table-07`, the kitchen at `/?mode=kitchen`, restaurant tools at `/?mode=manage`, the QR manager at `/?mode=qr-manager`, and platform controls at `/?mode=platform-admin`. Demo changes and orders persist on the device. The customer menu starts with the dark Ember theme; tap the theme control to cycle through Ember, Saffron, and Garden.
+
+- Staff sign-in: `demo@tablemate.local` / `demo1234`
+- Platform administrator: `admin@tablemate.local` / `admin1234`
+
+Use the platform demo account to change Saffron House's plan or pause access. Use the staff account for the kitchen, QR manager, and menu manager. Place a customer order in one browser tab, open the kitchen in another, and advance the ticket to see customer status update. These demo accounts are local-only examples and do not authenticate against Supabase.
+
 ## Connect Supabase
 
 1. Create a Supabase project.

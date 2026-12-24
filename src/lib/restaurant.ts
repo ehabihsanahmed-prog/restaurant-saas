@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { createDemoOrder, getDemoOrderStatus, getDemoPublicMenu, getDemoPublicTableContext } from './demo';
 import type { CartItem, MenuItem } from '../types/restaurant';
 
 type PublicMenuRow = {
@@ -7,6 +8,7 @@ type PublicMenuRow = {
   description: string | null;
   price: number;
   category: string;
+  preparation_minutes?: number;
 };
 
 export type PublicTableContext = {
@@ -26,7 +28,7 @@ type CustomerOrderStatusRow = {
 };
 
 export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | null> {
-  if (!supabase) return null;
+  if (!supabase) return getDemoPublicMenu(tableCode);
 
   const { data, error } = await supabase.rpc('get_public_menu_for_table', {
     p_table_code: tableCode,
@@ -41,11 +43,12 @@ export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | nul
     ...item,
     description: item.description ?? '',
     price: Number(item.price),
+    preparationMinutes: Number(item.preparation_minutes ?? 15),
   }));
 }
 
 export async function getPublicTableContext(tableCode: string): Promise<PublicTableContext | null> {
-  if (!supabase) return null;
+  if (!supabase) return getDemoPublicTableContext(tableCode);
 
   const { data, error } = await supabase.rpc('get_public_table_context', {
     p_table_code: tableCode,
@@ -70,7 +73,7 @@ export async function createOrder(
   paymentMethod: 'counter' | 'razorpay',
 ): Promise<{ orderId: string | null; error: string | null }> {
   if (!supabase) {
-    return { orderId: null, error: 'The ordering service is not configured yet.' };
+    return createDemoOrder(tableCode, sessionId, cart, note, paymentMethod);
   }
 
   const { data, error } = await supabase.rpc('create_order_from_table', {
@@ -93,7 +96,7 @@ export async function getCustomerOrderStatus(
   orderId: string,
   sessionId: string,
 ): Promise<CustomerOrderStatusRow | null> {
-  if (!supabase) return null;
+  if (!supabase) return getDemoOrderStatus(orderId, sessionId);
 
   const { data, error } = await supabase.rpc('get_order_status_for_session', {
     p_order_id: orderId,

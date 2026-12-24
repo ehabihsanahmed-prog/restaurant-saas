@@ -12,12 +12,14 @@ import { AiWaiter } from './src/components/AiWaiter';
 import { PlatformAdminDashboard } from './src/components/PlatformAdminDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 import { isSupabaseConfigured } from './src/lib/supabase';
+import { getRestaurantTheme, restaurantThemes } from './src/lib/themes';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
 const FALLBACK_RESTAURANT_NAME = 'Saffron House';
 const FALLBACK_TABLE_NUMBER = '07';
 const SESSION_ID_KEY = 'restaurant-saas/session-id';
 const ACTIVE_ORDER_KEY = 'restaurant-saas/active-order-id';
+const THEME_KEY = 'restaurant-saas/customer-theme';
 
 const demoMenuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
@@ -61,9 +63,24 @@ export default function App() {
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(20);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestaurantUnavailable, setIsRestaurantUnavailable] = useState(false);
+  const [themeId, setThemeId] = useState('ember');
+  const theme = getRestaurantTheme(themeId);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
   const mode = Linking.parse(linkedUrl ?? '').queryParams?.mode;
+
+  useEffect(() => {
+    AsyncStorage.getItem(THEME_KEY).then((savedTheme) => {
+      if (savedTheme) setThemeId(getRestaurantTheme(savedTheme).id);
+    });
+  }, []);
+
+  const cycleTheme = () => {
+    const currentIndex = restaurantThemes.findIndex((candidate) => candidate.id === theme.id);
+    const nextTheme = restaurantThemes[(currentIndex + 1) % restaurantThemes.length];
+    setThemeId(nextTheme.id);
+    void AsyncStorage.setItem(THEME_KEY, nextTheme.id);
+  };
 
   useEffect(() => {
     getPublicMenu(tableCode).then((databaseMenu) => {
@@ -181,7 +198,7 @@ export default function App() {
   if (mode === 'platform-admin') return <PlatformAdminDashboard />;
 
   if (isRestaurantUnavailable) return (
-    <View style={styles.unavailableScreen}>
+    <View style={[styles.unavailableScreen, { backgroundColor: theme.background }]}>
       <Text style={styles.confirmationEmoji}>🍽️</Text>
       <Text style={styles.confirmationTitle}>Menu temporarily unavailable</Text>
       <Text style={styles.confirmationText}>This restaurant’s ordering access is paused. Please check with the restaurant team.</Text>
@@ -189,88 +206,88 @@ export default function App() {
   );
 
   return (
-    <View style={styles.app}>
+    <View style={[styles.app, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       {isViewingOrder && activeOrderId ? (
-        <View style={styles.confirmationContent}>
+        <View style={[styles.confirmationContent, { backgroundColor: theme.background }]}>
           <Text style={styles.confirmationEmoji}>🎉</Text>
-          <Text style={styles.confirmationTitle}>{customerOrderStatus === 'ready' ? 'Your food is ready!' : 'Order received!'}</Text>
-          <Text style={styles.confirmationText}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? `The kitchen has finished your order. It will be brought to Table ${tableNumber} shortly.` : `The kitchen has been notified. We’ll bring your food to Table ${tableNumber} soon.`}</Text>
-          <View style={styles.orderNumberCard}>
-            <Text style={styles.orderNumberLabel}>ORDER NUMBER</Text>
-            <Text style={styles.orderNumber}>#{activeOrderId.slice(0, 8).toUpperCase()}</Text>
+          <Text style={[styles.confirmationTitle, { color: theme.text }]}>{customerOrderStatus === 'ready' ? 'Your food is ready!' : 'Order received!'}</Text>
+          <Text style={[styles.confirmationText, { color: theme.muted }]}>{customerOrderStatus === 'preparing' ? 'The kitchen is preparing your food now.' : customerOrderStatus === 'ready' ? `The kitchen has finished your order. It will be brought to Table ${tableNumber} shortly.` : `The kitchen has been notified. We’ll bring your food to Table ${tableNumber} soon.`}</Text>
+          <View style={[styles.orderNumberCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+            <Text style={[styles.orderNumberLabel, { color: theme.muted }]}>ORDER NUMBER</Text>
+            <Text style={[styles.orderNumber, { color: theme.accent }]}>{`#${activeOrderId.slice(0, 8).toUpperCase()}`}</Text>
           </View>
-          <View style={styles.statusPill}><Text style={styles.statusPillText}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
-          {subscriptionTier !== 'normal' && estimatedMinutes ? <Text style={styles.estimate}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
-          <Pressable style={styles.newOrderButton} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); }}>
-            <Text style={styles.newOrderButtonText}>Back to menu</Text>
+          <View style={[styles.statusPill, { backgroundColor: theme.softAccent }]}><Text style={[styles.statusPillText, { color: theme.accent }]}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
+          {subscriptionTier !== 'normal' && estimatedMinutes ? <Text style={[styles.estimate, { color: theme.muted }]}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
+          <Pressable style={[styles.newOrderButton, { backgroundColor: theme.accent }]} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); }}>
+            <Text style={[styles.newOrderButtonText, { color: theme.accentText }]}>Back to menu</Text>
           </Pressable>
         </View>
       ) : isReviewingOrder ? (
         <ScrollView contentContainerStyle={styles.orderContent}>
-          <View style={styles.orderHeader}>
+            <View style={[styles.orderHeader, { backgroundColor: theme.surface }]}>
             <Pressable onPress={() => setIsReviewingOrder(false)}>
-              <Text style={styles.backButton}>‹ Menu</Text>
+              <Text style={[styles.backButton, { color: theme.accent }]}>‹ Menu</Text>
             </Pressable>
-            <Text style={styles.orderTitle}>Your order</Text>
-            <Text style={styles.orderSubtitle}>{restaurantName} · Table {tableNumber}</Text>
+            <Text style={[styles.orderTitle, { color: theme.text }]}>Your order</Text>
+            <Text style={[styles.orderSubtitle, { color: theme.muted }]}>{restaurantName} · Table {tableNumber}</Text>
           </View>
 
           <View style={styles.orderBody}>
             {cart.length === 0 ? (
-              <View style={styles.emptyCart}>
+              <View style={[styles.emptyCart, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
                 <Text style={styles.emptyCartEmoji}>🍽️</Text>
-                <Text style={styles.emptyCartTitle}>Your order is empty</Text>
-                <Text style={styles.emptyCartText}>Choose something from the menu to get started.</Text>
+              <Text style={[styles.emptyCartTitle, { color: theme.text }]}>Your order is empty</Text>
+              <Text style={[styles.emptyCartText, { color: theme.muted }]}>Choose something from the menu to get started.</Text>
               </View>
             ) : (
               cart.map((item) => (
-                <View key={item.id} style={styles.orderItem}>
+                  <View key={item.id} style={[styles.orderItem, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
                   <View style={styles.orderItemInfo}>
-                    <Text style={styles.orderItemName}>{item.name}</Text>
-                    <Text style={styles.orderItemPrice}>Rs. {item.price} each</Text>
+                    <Text style={[styles.orderItemName, { color: theme.text }]}>{item.name}</Text>
+                    <Text style={[styles.orderItemPrice, { color: theme.muted }]}>Rs. {item.price} each</Text>
                   </View>
                   <View style={styles.quantityControls}>
-                    <Pressable style={styles.quantityButton} onPress={() => decreaseQuantity(item.id)}>
-                      <Text style={styles.quantityButtonText}>−</Text>
+                    <Pressable style={[styles.quantityButton, { backgroundColor: theme.softAccent }]} onPress={() => decreaseQuantity(item.id)}>
+                      <Text style={[styles.quantityButtonText, { color: theme.accent }]}>−</Text>
                     </Pressable>
-                    <Text style={styles.quantity}>{item.quantity}</Text>
-                    <Pressable style={styles.quantityButton} onPress={() => addToCart(item)}>
-                      <Text style={styles.quantityButtonText}>+</Text>
+                    <Text style={[styles.quantity, { color: theme.text }]}>{item.quantity}</Text>
+                    <Pressable style={[styles.quantityButton, { backgroundColor: theme.softAccent }]} onPress={() => addToCart(item)}>
+                      <Text style={[styles.quantityButtonText, { color: theme.accent }]}>+</Text>
                     </Pressable>
                   </View>
-                  <Text style={styles.orderItemTotal}>Rs. {item.price * item.quantity}</Text>
+                  <Text style={[styles.orderItemTotal, { color: theme.accent }]}>Rs. {item.price * item.quantity}</Text>
                 </View>
               ))
             )}
 
-            <View style={styles.billCard}>
-              <View style={styles.billRow}><Text style={styles.billLabel}>Subtotal</Text><Text style={styles.billValue}>Rs. {orderTotal}</Text></View>
-              <View style={styles.billRow}><Text style={styles.billLabel}>Taxes</Text><Text style={styles.billValue}>Calculated at checkout</Text></View>
+            <View style={[styles.billCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+              <View style={styles.billRow}><Text style={[styles.billLabel, { color: theme.muted }]}>Subtotal</Text><Text style={[styles.billValue, { color: theme.text }]}>Rs. {orderTotal}</Text></View>
+              <View style={styles.billRow}><Text style={[styles.billLabel, { color: theme.muted }]}>Taxes</Text><Text style={[styles.billValue, { color: theme.text }]}>Calculated at checkout</Text></View>
               <View style={styles.billDivider} />
-              <View style={styles.billRow}><Text style={styles.billTotalLabel}>Estimated total</Text><Text style={styles.billTotal}>Rs. {orderTotal}</Text></View>
+              <View style={styles.billRow}><Text style={[styles.billTotalLabel, { color: theme.text }]}>Estimated total</Text><Text style={[styles.billTotal, { color: theme.accent }]}>Rs. {orderTotal}</Text></View>
             </View>
-            <Text style={styles.noteLabel}>Kitchen note (optional)</Text>
+            <Text style={[styles.noteLabel, { color: theme.text }]}>Kitchen note (optional)</Text>
             <TextInput
               maxLength={300}
               multiline
               onChangeText={setOrderNote}
               placeholder="Example: less spicy, no onions"
               placeholderTextColor="#8A918D"
-              style={styles.noteInput}
+              style={[styles.noteInput, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
               value={orderNote}
             />
-            <Text style={styles.noteLabel}>Payment method</Text>
+            <Text style={[styles.noteLabel, { color: theme.text }]}>Payment method</Text>
             <View style={styles.paymentMethods}>
-              {acceptsPayAtCounter ? <Pressable onPress={() => setPaymentMethod('counter')} style={[styles.paymentOption, paymentMethod === 'counter' && styles.selectedPaymentOption]}><Text style={[styles.paymentOptionText, paymentMethod === 'counter' && styles.selectedPaymentOptionText]}>Pay at counter</Text></Pressable> : null}
-              {acceptsRazorpay ? <Pressable onPress={() => setPaymentMethod('razorpay')} style={[styles.paymentOption, paymentMethod === 'razorpay' && styles.selectedPaymentOption]}><Text style={[styles.paymentOptionText, paymentMethod === 'razorpay' && styles.selectedPaymentOptionText]}>UPI / Razorpay</Text></Pressable> : null}
+              {acceptsPayAtCounter ? <Pressable onPress={() => setPaymentMethod('counter')} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'counter' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'counter' && { color: theme.accent } ]}>Pay at counter</Text></Pressable> : null}
+              {acceptsRazorpay ? <Pressable onPress={() => setPaymentMethod('razorpay')} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'razorpay' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'razorpay' && { color: theme.accent }]}>UPI / Razorpay</Text></Pressable> : null}
             </View>
             {paymentMethod === 'razorpay' ? <Text style={styles.paymentHint}>Secure Razorpay checkout opens after the restaurant adds its Razorpay account keys.</Text> : null}
             {orderError ? <Text style={styles.orderError}>{orderError}</Text> : null}
 
             <Pressable
               disabled={cart.length === 0 || isSubmittingOrder}
-              style={[styles.placeOrderButton, (cart.length === 0 || isSubmittingOrder) && styles.disabledButton]}
+              style={[styles.placeOrderButton, { backgroundColor: theme.accent }, (cart.length === 0 || isSubmittingOrder) && styles.disabledButton]}
               onPress={placeOrder}
             >
               <Text style={styles.placeOrderButtonText}>{isSubmittingOrder ? 'Sending order…' : paymentMethod === 'razorpay' ? 'Continue to payment' : 'Place order'}</Text>
@@ -279,45 +296,50 @@ export default function App() {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <Text style={styles.tableLabel}>TABLE {tableNumber}</Text>
-          <Text style={styles.restaurantName}>{restaurantName}</Text>
-          <Text style={styles.welcome}>Good evening. What are you in the mood for?</Text>
+        <View style={[styles.hero, { backgroundColor: theme.surface, borderBottomColor: theme.border, borderBottomWidth: 1 }]}>
+          <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={[styles.tableLabel, { color: theme.accent }]}>TABLE {tableNumber}</Text>
+            <Pressable accessibilityLabel={`Change theme, current theme ${theme.label}`} onPress={cycleTheme} style={{ backgroundColor: theme.softAccent, borderColor: theme.border, borderRadius: 18, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>◉ {theme.label} · Theme</Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.restaurantName, { color: theme.text }]}>{restaurantName}</Text>
+          <Text style={[styles.welcome, { color: theme.muted }]}>Good evening. What are you in the mood for?</Text>
         </View>
 
         <View style={styles.menuSection}>
           <View style={styles.sectionHeading}>
             <View>
-              <Text style={styles.eyebrow}>TODAY'S MENU</Text>
-              <Text style={styles.heading}>Made for your table</Text>
+              <Text style={[styles.eyebrow, { color: theme.accent }]}>TODAY'S MENU</Text>
+              <Text style={[styles.heading, { color: theme.text }]}>Made for your table</Text>
             </View>
-            <View style={styles.aiPill}><Text style={styles.aiPillText}>AI picks</Text></View>
+            <View style={[styles.aiPill, { backgroundColor: theme.softAccent }]}><Text style={[styles.aiPillText, { color: theme.accent }]}>AI picks</Text></View>
           </View>
 
-          <AiWaiter menu={menu} onAddToCart={addToCart} />
+          <AiWaiter menu={menu} onAddToCart={addToCart} theme={theme} />
 
           {menu.map((item) => (
-            <Pressable key={item.id} style={styles.menuCard} onPress={() => addToCart(item)}>
-              <View style={styles.dishImage}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
+            <Pressable key={item.id} style={[styles.menuCard, { backgroundColor: theme.surface, borderColor: theme.border }]} onPress={() => addToCart(item)}>
+              <View style={[styles.dishImage, { backgroundColor: theme.softAccent }]}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
               <View style={styles.itemDetails}>
-                <Text style={styles.category}>{item.category}</Text>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.description}>{item.description}</Text>
-                <Text style={styles.price}>Rs. {item.price}</Text>
+                <Text style={[styles.category, { color: theme.accent }]}>{item.category}</Text>
+                <Text style={[styles.itemName, { color: theme.text }]}>{item.name}</Text>
+                <Text style={[styles.description, { color: theme.muted }]}>{item.description}</Text>
+                <Text style={[styles.price, { color: theme.accent }]}>Rs. {item.price}</Text>
               </View>
-              <View style={styles.addButton}><Text style={styles.addButtonText}>+</Text></View>
+              <View style={[styles.addButton, { backgroundColor: theme.accent }]}><Text style={[styles.addButtonText, { color: theme.accentText }]}>+</Text></View>
             </Pressable>
           ))}
         </View>
         </ScrollView>
       )}
 
-      {!isViewingOrder ? <Pressable style={styles.cartButton} onPress={() => activeOrderId ? setIsViewingOrder(true) : !isReviewingOrder && setIsReviewingOrder(true)}>
+      {!isViewingOrder ? <Pressable style={[styles.cartButton, { backgroundColor: theme.accent }]} onPress={() => activeOrderId ? setIsViewingOrder(true) : !isReviewingOrder && setIsReviewingOrder(true)}>
         <View>
-          <Text style={styles.cartText}>{activeOrderId ? 'View active order' : isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
-          <Text style={styles.cartCount}>{activeOrderId ? 'Track your kitchen status' : itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
+          <Text style={[styles.cartText, { color: theme.accentText }]}>{activeOrderId ? 'View active order' : isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
+          <Text style={[styles.cartCount, { color: theme.accentText }]}>{activeOrderId ? 'Track your kitchen status' : itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
         </View>
-        <Text style={styles.cartTotal}>{activeOrderId ? 'Open' : `Rs. ${orderTotal}`}</Text>
+        <Text style={[styles.cartTotal, { color: theme.accentText }]}>{activeOrderId ? 'Open' : `Rs. ${orderTotal}`}</Text>
       </Pressable> : null}
     </View>
   );

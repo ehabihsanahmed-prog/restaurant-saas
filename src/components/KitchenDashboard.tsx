@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getKitchenOrders, signInStaffWithPassword, updateOrderStatus, type KitchenOrder } from '../lib/kitchen';
 import { supabase } from '../lib/supabase';
+import { getDemoSignedInRole } from '../lib/demo';
 
 const nextStatus: Record<KitchenOrder['status'], KitchenOrder['status'] | null> = {
   pending: 'confirmed',
@@ -37,7 +38,7 @@ export function KitchenDashboard() {
 
   useEffect(() => {
     if (!supabase) {
-      setIsLoading(false);
+      void getDemoSignedInRole().then((role) => { setIsStaff(role === 'staff'); setIsLoading(false); });
       return;
     }
 
@@ -51,7 +52,11 @@ export function KitchenDashboard() {
   }, [isStaff]);
 
   useEffect(() => {
-    if (!isStaff || !supabase) return;
+    if (!isStaff) return;
+    if (!supabase) {
+      const timer = setInterval(() => { void loadOrders(); }, 2500);
+      return () => clearInterval(timer);
+    }
 
     const client = supabase;
 
@@ -70,6 +75,7 @@ export function KitchenDashboard() {
     setMessage('Signing in…');
     const error = await signInStaffWithPassword(email.trim(), password);
     setMessage(error);
+    if (!error && !supabase) setIsStaff(true);
   };
 
   const advanceOrder = async (order: KitchenOrder) => {

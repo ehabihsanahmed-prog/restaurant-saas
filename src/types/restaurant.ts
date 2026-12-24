@@ -5,6 +5,7 @@ export type MenuItem = {
   price: number;
   category: string;
   isAvailable?: boolean;
+  preparationMinutes?: number;
 };
 
 export type CartItem = MenuItem & {

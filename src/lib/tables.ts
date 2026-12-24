@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { addDemoTable, getDemoTables } from './demo';
 
 export type RestaurantTable = {
   id: string;
@@ -7,7 +8,7 @@ export type RestaurantTable = {
 };
 
 export async function getRestaurantTables(): Promise<RestaurantTable[]> {
-  if (!supabase) return [];
+  if (!supabase) return getDemoTables();
 
   const { data, error } = await supabase
     .from('dining_tables')

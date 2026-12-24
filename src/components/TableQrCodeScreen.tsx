@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'qrcode';
 import { getPublicTableContext } from '../lib/restaurant';
+import { getTableMenuUrl } from '../lib/tableLinks';
 
 type Props = { tableCode: string };
 
@@ -9,7 +10,7 @@ export function TableQrCodeScreen({ tableCode }: Props) {
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState('Restaurant');
   const [tableNumber, setTableNumber] = useState('');
-  const menuLink = `restaurant-saas://menu?table=${encodeURIComponent(tableCode)}`;
+  const menuLink = getTableMenuUrl(tableCode);
 
   useEffect(() => {
     QRCode.toDataURL(menuLink, {

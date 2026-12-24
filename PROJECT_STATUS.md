@@ -5,6 +5,8 @@ Updated: 2026-12-24
 ## Implemented
 
 - Expo and TypeScript customer menu with table-specific QR links, cart, order notes, order confirmation, and order status refresh.
+- Offline demo mode with persistent local sample data, customer ordering, staff kitchen flow, restaurant tools, table QR links, and platform subscription controls; it works without Supabase credentials.
+- Three customer menu themes, with a dark Ember palette as the default and Saffron and Garden alternatives.
 - Supabase-backed multi-tenant restaurant, menu, dining table, and order data protected with Row Level Security.
 - Staff sign-in, a live kitchen queue, order status updates, and restaurant menu/table management.
 - Menu item editing and availability controls for restaurant staff.
@@ -33,5 +35,6 @@ Updated: 2026-12-24
 
 - `npx tsc --noEmit` passed.
 - `npx expo export --platform web` completed.
+- Local demo sign-ins: `demo@tablemate.local` / `demo1234` for staff and `admin@tablemate.local` / `admin1234` for platform controls.
 - `npm ci` installed the locked dependency tree. `npm audit fix` applied non-forced compatible updates and removed the two critical advisories. Three moderate Expo/minimatch advisories remain; npm's only suggested fix is a breaking Expo downgrade, which was not applied.
 - The new Supabase SQL must be applied in the user's Supabase project before the subscription UI and access controls can operate.
