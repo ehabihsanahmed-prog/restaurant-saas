@@ -94,7 +94,7 @@ Kitchen and QR-manager sign-ins use email and password. They do not send a magic
 
 Staff open `http://localhost:8081/?mode=qr-manager` to see their active tables and generate a different QR for each one. For a single known table, `http://localhost:8081/?mode=qr&table=saffron-table-07` opens that QR directly. A customer’s phone camera scans the code and opens the menu link; the app then uses the encoded table code to load the correct restaurant, table, and menu.
 
-The current development QR uses the app’s `restaurant-saas://` link. Before public launch, we will change the QR destination to the deployed HTTPS website so it opens on every phone without installing the app.
+Table QR links use the deployed HTTPS website so they open on phones without installing the app.
 
 ## Manage tables and menu items
 
@@ -102,6 +102,6 @@ Staff open `http://localhost:8081/?mode=manage` to see their order summary and r
 
 ## Payment options
 
-Restaurant owners can enable or disable **Pay at counter** and **UPI / Razorpay** independently in the manager. Customers see only the enabled methods. Razorpay checkout itself must use a secure server-side order creation endpoint and each restaurant’s Razorpay account keys; never add a Razorpay secret to the mobile app.
+Restaurant owners can enable or disable **Pay at counter** and **UPI / Razorpay** in the manager. The web checkout now creates Razorpay orders server-side, verifies the callback signature and captured amount server-side, and only then marks a paid order visible to the kitchen. Restaurant owners connect their own Razorpay account in the manager using a Key ID and Key Secret. The secret is encrypted with the server-only `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` and never returned to the app. Razorpay transaction fees apply.
 
-Restaurant owners connect their own Razorpay account in the manager using a Key ID and Key Secret. The secret is sent only to a server-side Edge Function, verified with Razorpay, encrypted with the server-only `PAYMENT_CREDENTIALS_ENCRYPTION_KEY`, and never returned to the app.
+To activate checkout, first apply all SQL migrations, including `supabase/migrations/20261224120000_razorpay_checkout.sql`, deploy `configure-razorpay`, `create-razorpay-order`, and `verify-razorpay-payment`, and set `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` as a Supabase secret. Restaurant owners then add their Razorpay test keys in the manager. Test checkout before switching to live keys. The static GitHub Pages demo has no configured Supabase project or merchant account, so checkout remains unavailable there until you connect those accounts.

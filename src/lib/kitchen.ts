@@ -19,6 +19,7 @@ export async function getKitchenOrders(): Promise<KitchenOrder[]> {
     .from('orders')
     .select('id, status, total, estimated_minutes, customer_note, created_at, dining_tables(table_number), order_items(item_name, quantity)')
     .in('status', ['pending', 'confirmed', 'preparing', 'ready'])
+    .or('payment_method.eq.counter,payment_status.eq.paid')
     .order('created_at', { ascending: false });
 
   if (error) {

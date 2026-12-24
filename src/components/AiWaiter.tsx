@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { askAiWaiter, type AiWaiterResult } from '../lib/aiWaiter';
+import { isSupabaseConfigured } from '../lib/supabase';
 import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTheme } from '../lib/themes';
 
@@ -80,7 +81,7 @@ export function AiWaiter({ menu, onAddToCart, theme }: Props) {
           ))}
         </View>
       ) : null}
-      <Text style={[styles.localNote, { color: theme.muted }]}>{reply?.source === 'ai' ? 'AI answer · based on this restaurant menu' : 'Offline demo suggestions · connect the free AI service for open-ended answers'}</Text>
+      <Text style={[styles.localNote, { color: theme.muted }]}>{reply?.source === 'ai' ? 'AI answer · based on this restaurant menu' : isSupabaseConfigured ? 'Free AI waiter · grounded in this restaurant menu' : 'Offline demo suggestions · connect the free AI service for open-ended answers'}</Text>
     </View>
   );
 }

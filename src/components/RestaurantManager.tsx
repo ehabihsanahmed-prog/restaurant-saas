@@ -102,7 +102,7 @@ export function RestaurantManager() {
     if (restaurant.subscription_tier === 'normal') { setMessage('Razorpay is available on the Pro and Premium plans.'); return; }
     setMessage('Verifying Razorpay account securely…');
     const error = await configureRazorpay(restaurant.id, razorpayKeyId, razorpayKeySecret);
-    setMessage(error ?? 'Razorpay credentials were stored securely. Online checkout still needs its payment flow before customers can pay in the app.');
+    setMessage(error ?? 'Razorpay credentials were stored securely. Test checkout is ready after the checkout migration and Edge Functions are deployed.');
     if (!error) { setRazorpayKeySecret(''); await refresh(); }
   };
 

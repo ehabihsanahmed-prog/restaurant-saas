@@ -21,6 +21,7 @@ export type PublicTableContext = {
 };
 
 export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
+export type RazorpayCheckoutDetails = { keyId: string; gatewayOrderId: string; amount: number; currency: string; restaurantOrderId: string };
 
 type CustomerOrderStatusRow = {
   status: CustomerOrderStatus;
@@ -90,6 +91,19 @@ export async function createOrder(
   }
 
   return { orderId: data as string, error: null };
+}
+
+export async function createRazorpayCheckout(orderId: string, sessionId: string, tableCode: string): Promise<{ details: RazorpayCheckoutDetails | null; error: string | null }> {
+  if (!supabase) return { details: null, error: 'Online checkout requires the restaurant backend. Please choose Pay at counter.' };
+  const { data, error } = await supabase.functions.invoke('create-razorpay-order', { body: { orderId, sessionId, tableCode } });
+  if (error || !data?.gatewayOrderId || !data?.keyId) return { details: null, error: data?.error ?? 'Could not start checkout. Please try again.' };
+  return { details: data as RazorpayCheckoutDetails, error: null };
+}
+
+export async function verifyRazorpayPayment(input: { orderId: string; sessionId: string; tableCode: string; gatewayOrderId: string; paymentId: string; paymentSignature: string }): Promise<string | null> {
+  if (!supabase) return 'Online checkout requires the restaurant backend.';
+  const { data, error } = await supabase.functions.invoke('verify-razorpay-payment', { body: input });
+  return error || !data?.verified ? (data?.error ?? 'Payment confirmation is still pending. Please ask restaurant staff to check before paying again.') : null;
 }
 
 export async function getCustomerOrderStatus(

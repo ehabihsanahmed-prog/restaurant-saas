@@ -2,8 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { createOrder, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, type CustomerOrderStatus } from './src/lib/restaurant';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createOrder, createRazorpayCheckout, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, verifyRazorpayPayment, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import { TableQrCodeScreen } from './src/components/TableQrCodeScreen';
 import { TableQrManager } from './src/components/TableQrManager';
@@ -20,6 +20,36 @@ const FALLBACK_TABLE_NUMBER = '07';
 const SESSION_ID_KEY = 'restaurant-saas/session-id';
 const ACTIVE_ORDER_KEY = 'restaurant-saas/active-order-id';
 const THEME_KEY = 'restaurant-saas/customer-theme';
+
+type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RazorpayOptions = {
+  key: string; amount: number; currency: string; name: string; description: string; order_id: string;
+  theme: { color: string };
+  handler: (response: RazorpayResponse) => void;
+  modal: { ondismiss: () => void };
+};
+declare global { interface Window { Razorpay?: new (options: RazorpayOptions) => { open: () => void }; } }
+
+async function loadRazorpayCheckout() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') throw new Error('Razorpay checkout is available in the web app only.');
+  if (window.Razorpay) return;
+  await new Promise<void>((resolve, reject) => {
+    const existing = document.getElementById('razorpay-checkout-script') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Razorpay checkout could not load.')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = 'razorpay-checkout-script';
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Razorpay checkout could not load.'));
+    document.head.appendChild(script);
+  });
+  if (!window.Razorpay) throw new Error('Razorpay checkout is not available.');
+}
 
 const demoMenuItems: MenuItem[] = [
   { id: 'paneer-tikka', name: 'Tandoori Paneer Tikka', description: 'Char-grilled paneer, peppers, mint chutney', price: 289, category: 'Starters' },
@@ -56,6 +86,7 @@ export default function App() {
   const [subscriptionTier, setSubscriptionTier] = useState<'normal' | 'pro' | 'premium'>('normal');
   const [paymentMethod, setPaymentMethod] = useState<'counter' | 'razorpay'>('counter');
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [pendingPaymentOrderId, setPendingPaymentOrderId] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [isViewingOrder, setIsViewingOrder] = useState(false);
@@ -138,6 +169,7 @@ export default function App() {
   }, [activeOrderId, sessionId, subscriptionTier]);
 
   const addToCart = (menuItem: MenuItem) => {
+    setPendingPaymentOrderId(null);
     setCart((currentCart) => {
       const itemAlreadyInCart = currentCart.find((item) => item.id === menuItem.id);
 
@@ -155,6 +187,7 @@ export default function App() {
   const orderTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
 
   const decreaseQuantity = (itemId: string) => {
+    setPendingPaymentOrderId(null);
     setCart((currentCart) =>
       currentCart.flatMap((item) => {
         if (item.id !== itemId) return [item];
@@ -166,29 +199,78 @@ export default function App() {
 
   const placeOrder = async () => {
     if (cart.length === 0 || isSubmittingOrder || !sessionId) return;
-
-    if (paymentMethod === 'razorpay') {
-      setOrderError('Online checkout is not connected in this app version yet. Please choose Pay at counter.');
-      return;
-    }
-
     setIsSubmittingOrder(true);
     setOrderError(null);
-    const result = await createOrder(tableCode, sessionId, cart, orderNote, paymentMethod);
-    setIsSubmittingOrder(false);
+    try {
+      let orderId = pendingPaymentOrderId;
+      if (!orderId) {
+        const result = await createOrder(tableCode, sessionId, cart, orderNote, paymentMethod);
+        if (result.error || !result.orderId) {
+          setOrderError(result.error ?? 'We could not place the order. Please try again.');
+          return;
+        }
+        orderId = result.orderId;
+      }
 
-    if (result.error || !result.orderId) {
-      setOrderError(result.error ?? 'We could not place the order. Please try again.');
-      return;
+      if (paymentMethod === 'razorpay') {
+        if (!isSupabaseConfigured) {
+          setOrderError('Online checkout needs the restaurant backend and Razorpay account. Please choose Pay at counter.');
+          return;
+        }
+        setPendingPaymentOrderId(orderId);
+        const checkout = await createRazorpayCheckout(orderId, sessionId, tableCode);
+        if (checkout.error || !checkout.details) {
+          setOrderError(checkout.error ?? 'Could not start checkout. Please try again.');
+          return;
+        }
+        await loadRazorpayCheckout();
+        const details = checkout.details;
+        const Razorpay = window.Razorpay;
+        if (!Razorpay) throw new Error('Razorpay checkout is not available.');
+        const instance = new Razorpay({
+          key: details.keyId,
+          amount: details.amount,
+          currency: details.currency,
+          name: restaurantName,
+          description: `Table ${tableNumber} order`,
+          order_id: details.gatewayOrderId,
+          theme: { color: theme.accent },
+          handler: async (response) => {
+            setIsSubmittingOrder(true);
+            const error = await verifyRazorpayPayment({ orderId: details.restaurantOrderId, sessionId, tableCode, gatewayOrderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, paymentSignature: response.razorpay_signature });
+            if (error) {
+              setOrderError(error);
+              setIsSubmittingOrder(false);
+              return;
+            }
+            setPendingPaymentOrderId(null);
+            setActiveOrderId(details.restaurantOrderId);
+            setIsViewingOrder(true);
+            await AsyncStorage.setItem(ACTIVE_ORDER_KEY, details.restaurantOrderId);
+            setCustomerOrderStatus('pending');
+            setEstimatedMinutes(null);
+            setCart([]);
+            setOrderNote('');
+            setIsSubmittingOrder(false);
+          },
+          modal: { ondismiss: () => { setOrderError('Checkout closed. Your order is still unpaid; you can retry payment or choose Pay at counter.'); setIsSubmittingOrder(false); } },
+        });
+        instance.open();
+        return;
+      }
+
+      setActiveOrderId(orderId);
+      setIsViewingOrder(true);
+      await AsyncStorage.setItem(ACTIVE_ORDER_KEY, orderId);
+      setCustomerOrderStatus('pending');
+      setEstimatedMinutes(null);
+      setCart([]);
+      setOrderNote('');
+    } catch (error) {
+      setOrderError(error instanceof Error ? error.message : 'We could not place the order. Please try again.');
+    } finally {
+      setIsSubmittingOrder(false);
     }
-
-    setActiveOrderId(result.orderId);
-    setIsViewingOrder(true);
-    await AsyncStorage.setItem(ACTIVE_ORDER_KEY, result.orderId);
-    setCustomerOrderStatus('pending');
-    setEstimatedMinutes(null);
-    setCart([]);
-    setOrderNote('');
   };
 
   if (mode === 'kitchen') return <KitchenDashboard />;
@@ -271,7 +353,7 @@ export default function App() {
             <TextInput
               maxLength={300}
               multiline
-              onChangeText={setOrderNote}
+              onChangeText={(value) => { setOrderNote(value); setPendingPaymentOrderId(null); }}
               placeholder="Example: less spicy, no onions"
               placeholderTextColor="#8A918D"
               style={[styles.noteInput, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
@@ -279,8 +361,8 @@ export default function App() {
             />
             <Text style={[styles.noteLabel, { color: theme.text }]}>Payment method</Text>
             <View style={styles.paymentMethods}>
-              {acceptsPayAtCounter ? <Pressable onPress={() => setPaymentMethod('counter')} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'counter' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'counter' && { color: theme.accent } ]}>Pay at counter</Text></Pressable> : null}
-              {acceptsRazorpay ? <Pressable onPress={() => setPaymentMethod('razorpay')} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'razorpay' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'razorpay' && { color: theme.accent }]}>UPI / Razorpay</Text></Pressable> : null}
+              {acceptsPayAtCounter ? <Pressable onPress={() => { setPaymentMethod('counter'); setPendingPaymentOrderId(null); }} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'counter' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'counter' && { color: theme.accent } ]}>Pay at counter</Text></Pressable> : null}
+              {acceptsRazorpay ? <Pressable onPress={() => { setPaymentMethod('razorpay'); setPendingPaymentOrderId(null); }} style={[styles.paymentOption, { backgroundColor: theme.surface, borderColor: theme.border }, paymentMethod === 'razorpay' && { backgroundColor: theme.softAccent, borderColor: theme.accent }]}><Text style={[styles.paymentOptionText, { color: theme.muted }, paymentMethod === 'razorpay' && { color: theme.accent }]}>UPI / Razorpay</Text></Pressable> : null}
             </View>
             {paymentMethod === 'razorpay' ? <Text style={styles.paymentHint}>Secure Razorpay checkout opens after the restaurant adds its Razorpay account keys.</Text> : null}
             {orderError ? <Text style={styles.orderError}>{orderError}</Text> : null}
