@@ -15,7 +15,7 @@ If no `.env` file is present, the app starts in offline demo mode and needs no S
 
 ## Free hosted demo
 
-GitHub Actions builds the web export for the repository path and publishes it with GitHub Pages after each push to `main`. The customer menu link is `https://ehabihsanahmed-prog.github.io/restaurant-saas/?table=saffron-table-07`. The repository is currently private, and GitHub's Pages settings require an upgrade or making the repository public. Making it public exposes the source code to everyone. After Pages is available, set its publishing source to GitHub Actions.
+GitHub Actions builds the web export for the repository path and publishes it with GitHub Pages after each push to `main`. The repository is public and Pages is configured to publish from GitHub Actions. The customer menu link is `https://ehabihsanahmed-prog.github.io/restaurant-saas/?table=saffron-table-07`.
 
 Use the platform demo account to change Saffron House's plan or pause access. Use the staff account for the kitchen, QR manager, and menu manager. Place a customer order in one browser tab, open the kitchen in another, and advance the ticket to see customer status update. These demo accounts are local-only examples and do not authenticate against Supabase.
 
