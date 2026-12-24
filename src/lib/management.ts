@@ -13,6 +13,7 @@ export type RestaurantOrderHistoryItem = {
   created_at: string;
   dining_tables: { table_number: string } | null;
 };
+export type MenuImportItem = Pick<MenuItem, 'name' | 'description' | 'price' | 'category'>;
 
 export async function getCurrentRestaurant(): Promise<RestaurantProfile | null> {
   if (!supabase) return getDemoRestaurantProfile();
@@ -44,11 +45,33 @@ export async function getManagedMenu(): Promise<MenuItem[]> {
   if (!supabase) return getDemoMenu();
   const { data, error } = await supabase
     .from('menu_items')
-    .select('id, name, description, price, category, is_available, preparation_minutes')
+    .select('id, name, description, price, category, is_available, preparation_minutes, media_url, media_type')
     .order('category')
     .order('name');
   if (error) return [];
-  return (data ?? []).map((item) => ({ ...item, description: item.description ?? '', price: Number(item.price), isAvailable: item.is_available, preparationMinutes: item.preparation_minutes }));
+  return (data ?? []).map((item) => ({ ...item, description: item.description ?? '', price: Number(item.price), isAvailable: item.is_available, preparationMinutes: item.preparation_minutes, mediaUrl: item.media_url ?? undefined, mediaType: item.media_type ?? undefined }));
+}
+
+export async function uploadMenuMedia(restaurantId: string, itemId: string, file: File): Promise<string | null> {
+  if (!supabase) return 'Connect the restaurant backend before uploading dish media.';
+  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm', 'video/quicktime']);
+  if (!allowed.has(file.type)) return 'Choose a JPG, PNG, WebP, AVIF, MP4, WebM, or MOV file.';
+  if (file.size > 50 * 1024 * 1024) return 'Media must be 50 MB or smaller.';
+  const path = `${restaurantId}/${itemId}/media`;
+  const { error: uploadError } = await supabase.storage.from('restaurant-menu-media').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
+  if (uploadError) return 'Could not upload media. Check the menu media migration and your staff access.';
+  const { data } = supabase.storage.from('restaurant-menu-media').getPublicUrl(path);
+  const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+  const { error: saveError } = await supabase.from('menu_items').update({ media_url: data.publicUrl, media_type: mediaType }).eq('id', itemId).eq('restaurant_id', restaurantId);
+  if (saveError) return 'Media uploaded, but it could not be attached to this menu item.';
+  return null;
+}
+
+export async function parseMenuImage(restaurantId: string, imageDataUrl: string): Promise<{ items: MenuImportItem[]; error: string | null }> {
+  if (!supabase) return { items: [], error: 'Connect the restaurant backend and free AI key to convert a menu photo.' };
+  const { data, error } = await supabase.functions.invoke('parse-menu-image', { body: { restaurantId, imageDataUrl } });
+  if (error || !Array.isArray(data?.items)) return { items: [], error: data?.error ?? 'Could not read this menu photo. Try a clearer image.' };
+  return { items: data.items as MenuImportItem[], error: null };
 }
 
 export async function getRestaurantMetrics(): Promise<RestaurantMetrics> {

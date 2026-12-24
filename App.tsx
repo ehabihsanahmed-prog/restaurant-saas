@@ -1,8 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement, useEffect, useState } from 'react';
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createOrder, createRazorpayCheckout, getCustomerOrderStatus, getPublicMenu, getPublicTableContext, verifyRazorpayPayment, type CustomerOrderStatus } from './src/lib/restaurant';
 import { KitchenDashboard } from './src/components/KitchenDashboard';
 import { TableQrCodeScreen } from './src/components/TableQrCodeScreen';
@@ -11,6 +11,7 @@ import { RestaurantManager } from './src/components/RestaurantManager';
 import { AiWaiter } from './src/components/AiWaiter';
 import { PlatformAdminDashboard } from './src/components/PlatformAdminDashboard';
 import { DemoHub } from './src/components/DemoHub';
+import { DemoPageShell, DemoPageSwitcher } from './src/components/DemoPageSwitcher';
 import type { CartItem, MenuItem } from './src/types/restaurant';
 import { isSupabaseConfigured } from './src/lib/supabase';
 import { getRestaurantTheme, restaurantThemes } from './src/lib/themes';
@@ -79,6 +80,7 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [menu, setMenu] = useState<MenuItem[]>(demoMenuItems);
+  const [mediaPreviewItem, setMediaPreviewItem] = useState<MenuItem | null>(null);
   const [orderNote, setOrderNote] = useState('');
   const [restaurantName, setRestaurantName] = useState(FALLBACK_RESTAURANT_NAME);
   const [tableNumber, setTableNumber] = useState(FALLBACK_TABLE_NUMBER);
@@ -89,6 +91,7 @@ export default function App() {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [pendingPaymentOrderId, setPendingPaymentOrderId] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [paymentCompleteMessage, setPaymentCompleteMessage] = useState<string | null>(null);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [isViewingOrder, setIsViewingOrder] = useState(false);
   const [customerOrderStatus, setCustomerOrderStatus] = useState<CustomerOrderStatus>('pending');
@@ -202,6 +205,7 @@ export default function App() {
     if (cart.length === 0 || isSubmittingOrder || !sessionId) return;
     setIsSubmittingOrder(true);
     setOrderError(null);
+    setPaymentCompleteMessage(null);
     try {
       let orderId = pendingPaymentOrderId;
       if (!orderId) {
@@ -246,12 +250,14 @@ export default function App() {
             }
             setPendingPaymentOrderId(null);
             setActiveOrderId(details.restaurantOrderId);
-            setIsViewingOrder(true);
+            setIsViewingOrder(false);
+            setIsReviewingOrder(false);
             await AsyncStorage.setItem(ACTIVE_ORDER_KEY, details.restaurantOrderId);
             setCustomerOrderStatus('pending');
             setEstimatedMinutes(null);
             setCart([]);
             setOrderNote('');
+            setPaymentCompleteMessage('Payment received and your order has been sent to the kitchen. You can keep browsing or view its status below.');
             setIsSubmittingOrder(false);
           },
           modal: { ondismiss: () => { setOrderError('Checkout closed. Your order is still unpaid; you can retry payment or choose Pay at counter.'); setIsSubmittingOrder(false); } },
@@ -274,11 +280,11 @@ export default function App() {
     }
   };
 
-  if (mode === 'kitchen') return <KitchenDashboard />;
-  if (mode === 'qr') return <TableQrCodeScreen tableCode={tableCode} />;
-  if (mode === 'qr-manager') return <TableQrManager />;
-  if (mode === 'manage') return <RestaurantManager />;
-  if (mode === 'platform-admin') return <PlatformAdminDashboard />;
+  if (mode === 'kitchen') return <DemoPageShell><KitchenDashboard /></DemoPageShell>;
+  if (mode === 'qr') return <DemoPageShell><TableQrCodeScreen tableCode={tableCode} /></DemoPageShell>;
+  if (mode === 'qr-manager') return <DemoPageShell><TableQrManager /></DemoPageShell>;
+  if (mode === 'manage') return <DemoPageShell><RestaurantManager /></DemoPageShell>;
+  if (mode === 'platform-admin') return <DemoPageShell><PlatformAdminDashboard /></DemoPageShell>;
   if (mode === 'demo') return <DemoHub />;
 
   if (isRestaurantUnavailable) return (
@@ -292,6 +298,7 @@ export default function App() {
   return (
     <View style={[styles.app, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
+      <DemoPageSwitcher />
       {isViewingOrder && activeOrderId ? (
         <View style={[styles.confirmationContent, { backgroundColor: theme.background }]}>
           <Text style={styles.confirmationEmoji}>🎉</Text>
@@ -303,8 +310,8 @@ export default function App() {
           </View>
           <View style={[styles.statusPill, { backgroundColor: theme.softAccent }]}><Text style={[styles.statusPillText, { color: theme.accent }]}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
           {subscriptionTier !== 'normal' && estimatedMinutes ? <Text style={[styles.estimate, { color: theme.muted }]}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
-          <Pressable style={[styles.newOrderButton, { backgroundColor: theme.accent }]} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); }}>
-            <Text style={[styles.newOrderButtonText, { color: theme.accentText }]}>Back to menu</Text>
+          <Pressable style={[styles.newOrderButton, { backgroundColor: theme.accent }]} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); setActiveOrderId(null); void AsyncStorage.removeItem(ACTIVE_ORDER_KEY); }}>
+            <Text style={[styles.newOrderButtonText, { color: theme.accentText }]}>Order more items</Text>
           </Pressable>
         </View>
       ) : isReviewingOrder ? (
@@ -390,6 +397,7 @@ export default function App() {
           <Text style={[styles.restaurantName, { color: theme.text }]}>{restaurantName}</Text>
           <Text style={[styles.welcome, { color: theme.muted }]}>Good evening. What are you in the mood for?</Text>
         </View>
+        {paymentCompleteMessage ? <View style={styles.paymentSuccess}><Text style={styles.paymentSuccessText}>{paymentCompleteMessage}</Text></View> : null}
 
         <View style={styles.menuSection}>
           <View style={styles.sectionHeading}>
@@ -403,28 +411,41 @@ export default function App() {
           <AiWaiter menu={menu} onAddToCart={addToCart} theme={theme} />
 
           {menu.map((item) => (
-            <Pressable key={item.id} style={[styles.menuCard, { backgroundColor: theme.surface, borderColor: theme.border }]} onPress={() => addToCart(item)}>
-              <View style={[styles.dishImage, { backgroundColor: theme.softAccent }]}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
-              <View style={styles.itemDetails}>
-                <Text style={[styles.category, { color: theme.accent }]}>{item.category}</Text>
-                <Text style={[styles.itemName, { color: theme.text }]}>{item.name}</Text>
-                <Text style={[styles.description, { color: theme.muted }]}>{item.description}</Text>
-                <Text style={[styles.price, { color: theme.accent }]}>Rs. {item.price}</Text>
-              </View>
-              <View style={[styles.addButton, { backgroundColor: theme.accent }]}><Text style={[styles.addButtonText, { color: theme.accentText }]}>+</Text></View>
-            </Pressable>
+            <View key={item.id} style={[styles.menuCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Pressable style={styles.menuCardMain} onPress={() => addToCart(item)}>
+                {item.mediaUrl && item.mediaType === 'image' ? <Image source={{ uri: item.mediaUrl }} resizeMode="cover" style={styles.dishPhoto} /> : <View style={[styles.dishImage, { backgroundColor: theme.softAccent }]}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>}
+                <View style={styles.itemDetails}>
+                  <Text style={[styles.category, { color: theme.accent }]}>{item.category}</Text>
+                  <Text style={[styles.itemName, { color: theme.text }]}>{item.name}</Text>
+                  <Text style={[styles.description, { color: theme.muted }]}>{item.description}</Text>
+                  <Text style={[styles.price, { color: theme.accent }]}>Rs. {item.price}</Text>
+                </View>
+                <View style={[styles.addButton, { backgroundColor: theme.accent }]}><Text style={[styles.addButtonText, { color: theme.accentText }]}>+</Text></View>
+              </Pressable>
+              {item.mediaUrl ? <Pressable style={[styles.mediaLink, { borderTopColor: theme.border }]} onPress={() => setMediaPreviewItem(item)}><Text style={[styles.mediaLinkText, { color: theme.accent }]}>{item.mediaType === 'video' ? '▶ Watch dish video' : '◉ See dish photo'}</Text></Pressable> : null}
+            </View>
           ))}
         </View>
         </ScrollView>
       )}
 
-      {!isViewingOrder ? <Pressable style={[styles.cartButton, { backgroundColor: theme.accent }]} onPress={() => activeOrderId ? setIsViewingOrder(true) : !isReviewingOrder && setIsReviewingOrder(true)}>
+      {!isViewingOrder ? <Pressable disabled={itemCount === 0 && !activeOrderId} style={[styles.cartButton, { backgroundColor: theme.accent }, itemCount === 0 && !activeOrderId && styles.disabledButton]} onPress={() => itemCount > 0 ? setIsReviewingOrder(true) : activeOrderId ? setIsViewingOrder(true) : undefined}>
         <View>
-          <Text style={[styles.cartText, { color: theme.accentText }]}>{activeOrderId ? 'View active order' : isReviewingOrder ? 'Payment comes next' : 'View order'}</Text>
-          <Text style={[styles.cartCount, { color: theme.accentText }]}>{activeOrderId ? 'Track your kitchen status' : itemCount === 0 ? 'Add something delicious' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}</Text>
+          <Text style={[styles.cartText, { color: theme.accentText }]}>{itemCount > 0 ? 'Review new items' : activeOrderId ? 'View active order' : 'Browse the menu'}</Text>
+          <Text style={[styles.cartCount, { color: theme.accentText }]}>{itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'}` : activeOrderId ? 'Track your kitchen status' : 'Add something delicious'}</Text>
         </View>
-        <Text style={[styles.cartTotal, { color: theme.accentText }]}>{activeOrderId ? 'Open' : `Rs. ${orderTotal}`}</Text>
+        <Text style={[styles.cartTotal, { color: theme.accentText }]}>{itemCount > 0 ? `Rs. ${orderTotal}` : activeOrderId ? 'Open' : `Rs. ${orderTotal}`}</Text>
       </Pressable> : null}
+      <Modal animationType="fade" onRequestClose={() => setMediaPreviewItem(null)} transparent visible={Boolean(mediaPreviewItem?.mediaUrl)}>
+        <View style={styles.mediaBackdrop}>
+          <View style={[styles.mediaPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.mediaHeader}><Text style={[styles.mediaTitle, { color: theme.text }]}>{mediaPreviewItem?.name}</Text><Pressable onPress={() => setMediaPreviewItem(null)}><Text style={[styles.mediaClose, { color: theme.accent }]}>Close</Text></Pressable></View>
+            {mediaPreviewItem?.mediaType === 'video' && mediaPreviewItem.mediaUrl
+              ? Platform.OS === 'web' ? createElement('video', { controls: true, playsInline: true, src: mediaPreviewItem.mediaUrl, style: { width: '100%', maxHeight: 420, backgroundColor: '#000' } }) : <Pressable onPress={() => mediaPreviewItem.mediaUrl && void Linking.openURL(mediaPreviewItem.mediaUrl)}><Text style={[styles.mediaLinkText, { color: theme.accent }]}>Open dish video</Text></Pressable>
+              : mediaPreviewItem?.mediaUrl ? <Image source={{ uri: mediaPreviewItem.mediaUrl }} resizeMode="contain" style={styles.mediaImage} /> : null}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -480,6 +501,8 @@ const styles = StyleSheet.create({
   selectedPaymentOptionText: { color: '#183C35' },
   paymentHint: { color: '#8A7566', fontSize: 12, lineHeight: 17, marginTop: 8 },
   orderError: { color: '#B42318', fontSize: 14, fontWeight: '700', marginTop: 15, textAlign: 'center' },
+  paymentSuccess: { backgroundColor: '#E7F0E9', borderRadius: 13, marginHorizontal: 20, marginTop: 14, padding: 13 },
+  paymentSuccessText: { color: '#276051', fontSize: 13, fontWeight: '700', lineHeight: 19 },
   placeOrderButton: { alignItems: 'center', backgroundColor: '#183C35', borderRadius: 14, marginTop: 18, paddingVertical: 17 },
   placeOrderButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   disabledButton: { backgroundColor: '#9AA8A3' },
@@ -493,8 +516,18 @@ const styles = StyleSheet.create({
   heading: { color: '#1D2723', fontSize: 23, fontWeight: '800', marginTop: 3 },
   aiPill: { backgroundColor: '#E7F0E9', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
   aiPillText: { color: '#276051', fontSize: 12, fontWeight: '700' },
-  menuCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#F0E6DC', borderRadius: 18, borderWidth: 1, flexDirection: 'row', marginBottom: 12, padding: 12 },
+  menuCard: { backgroundColor: '#FFFFFF', borderColor: '#F0E6DC', borderRadius: 18, borderWidth: 1, marginBottom: 12, overflow: 'hidden', padding: 12 },
+  menuCardMain: { alignItems: 'center', flexDirection: 'row' },
   dishImage: { alignItems: 'center', backgroundColor: '#F4E5D2', borderRadius: 13, height: 74, justifyContent: 'center', width: 74 },
+  dishPhoto: { backgroundColor: '#EEE8DF', borderRadius: 13, height: 74, width: 74 },
+  mediaLink: { borderTopWidth: 1, marginTop: 11, paddingTop: 10 },
+  mediaLinkText: { fontSize: 12, fontWeight: '800' },
+  mediaBackdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.76)', flex: 1, justifyContent: 'center', padding: 20 },
+  mediaPanel: { borderRadius: 18, borderWidth: 1, maxWidth: 680, padding: 14, width: '100%' },
+  mediaHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+  mediaTitle: { fontSize: 18, fontWeight: '800', flex: 1 },
+  mediaClose: { fontSize: 13, fontWeight: '800', padding: 7 },
+  mediaImage: { height: 420, maxWidth: '100%', width: '100%' },
   dishEmoji: { fontSize: 31 },
   itemDetails: { flex: 1, paddingHorizontal: 12 },
   category: { color: '#A16B3A', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },

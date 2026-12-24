@@ -9,6 +9,8 @@ type PublicMenuRow = {
   price: number;
   category: string;
   preparation_minutes?: number;
+  media_url?: string | null;
+  media_type?: 'image' | 'video' | null;
 };
 
 export type PublicTableContext = {
@@ -45,6 +47,8 @@ export async function getPublicMenu(tableCode: string): Promise<MenuItem[] | nul
     description: item.description ?? '',
     price: Number(item.price),
     preparationMinutes: Number(item.preparation_minutes ?? 15),
+    mediaUrl: item.media_url ?? undefined,
+    mediaType: item.media_type ?? undefined,
   }));
 }
 

@@ -6,6 +6,8 @@ export type MenuItem = {
   category: string;
   isAvailable?: boolean;
   preparationMinutes?: number;
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
 };
 
 export type CartItem = MenuItem & {

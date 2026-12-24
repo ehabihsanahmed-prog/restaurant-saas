@@ -5,7 +5,7 @@ import { answerMenuQuestion, type MenuAssistantReply } from './menuAssistant';
 export type AiWaiterResult = MenuAssistantReply & { source: 'ai' | 'demo' };
 
 export async function askAiWaiter(question: string, menu: MenuItem[]): Promise<AiWaiterResult> {
-  if (!isSupabaseConfigured) return { ...answerMenuQuestion(question, menu), source: 'demo' };
+  if (!isSupabaseConfigured || !supabase) return { ...answerMenuQuestion(question, menu), source: 'demo' };
   try {
     const { data, error } = await supabase.functions.invoke('ai-waiter', {
       body: {

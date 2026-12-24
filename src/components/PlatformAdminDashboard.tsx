@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { signInStaffWithPassword } from '../lib/kitchen';
 import { getPlatformRestaurants, updatePlatformSubscription, type PlatformRestaurant, type SubscriptionStatus, type SubscriptionTier } from '../lib/platform';
@@ -92,6 +93,7 @@ export function PlatformAdminDashboard() {
         <Pressable onPress={signOut}><Text style={styles.signOut}>Sign out</Text></Pressable>
       </View>
       <View style={styles.notice}><Text style={styles.noticeTitle}>Manual subscription controls</Text><Text style={styles.noticeText}>This dashboard assigns plan and account status. It does not charge restaurants or process subscription payments.</Text></View>
+      <View style={styles.integrationCard}><Text style={styles.integrationTitle}>Platform AI connection</Text><Text style={styles.integrationText}>You connect AI once for every restaurant. Restaurant owners only upload menu photos and manage their menu; they do not enter an AI key.</Text><Text style={styles.integrationText}>{supabase ? 'In Supabase Dashboard → Edge Functions → Secrets, set OPENROUTER_API_KEY. Deploy ai-waiter and parse-menu-image once for this project.' : 'This public demo has no Supabase project connected yet, so the key cannot be activated from this screen. Connect a Supabase project, then set OPENROUTER_API_KEY in its Edge Function Secrets.'}</Text><Text style={styles.integrationText}>For this hosted site, GitHub repository Settings → Secrets and variables → Actions → Variables needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Do not put the OpenRouter key or a Supabase service-role key in GitHub or the browser.</Text><Pressable onPress={() => void Linking.openURL('https://openrouter.ai/settings/keys')}><Text style={styles.integrationLink}>Create or manage your free OpenRouter key ↗</Text></Pressable></View>
       {isLoading ? <ActivityIndicator color="#C86532" size="large" style={styles.loader} /> : null}
       {!isLoading && restaurants.length === 0 ? <Text style={styles.empty}>No restaurant accounts were returned. Confirm this account is in platform_admins and the SQL migration is applied.</Text> : null}
       {restaurants.map((restaurant) => {
@@ -128,6 +130,10 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: '#F1F6EE', borderColor: '#DCE8D8', borderRadius: 14, borderWidth: 1, marginTop: 18, padding: 13 },
   noticeTitle: { color: '#183C35', fontSize: 13, fontWeight: '800' },
   noticeText: { color: '#66746B', fontSize: 11, lineHeight: 16, marginTop: 3 },
+  integrationCard: { backgroundColor: '#211D18', borderColor: '#51402B', borderRadius: 15, borderWidth: 1, marginTop: 14, padding: 15 },
+  integrationTitle: { color: '#F6E6D0', fontSize: 16, fontWeight: '800' },
+  integrationText: { color: '#C3B4A3', fontSize: 12, lineHeight: 18, marginTop: 8 },
+  integrationLink: { color: '#E99A4D', fontSize: 12, fontWeight: '800', marginTop: 13 },
   card: { backgroundColor: '#FFFFFF', borderColor: '#F0E6DC', borderRadius: 16, borderWidth: 1, marginTop: 14, padding: 15 },
   restaurantName: { color: '#183C35', fontSize: 18, fontWeight: '800' },
   created: { color: '#8A7566', fontSize: 11, marginTop: 3 },
