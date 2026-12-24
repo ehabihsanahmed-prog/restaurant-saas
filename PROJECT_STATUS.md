@@ -10,7 +10,7 @@ Updated: 2026-12-24
 - Supabase-backed multi-tenant restaurant, menu, dining table, and order data protected with Row Level Security.
 - Staff sign-in, a live kitchen queue, order status updates, and restaurant menu/table management.
 - Menu item editing and availability controls for restaurant staff.
-- Offline menu assistant that recommends from the restaurant's menu without a paid AI API.
+- OpenRouter free-model AI waiter Edge Function with strict menu-only recommendations, input limits, allergy safety fallback, server-only API key, and a local offline fallback. It becomes live after a Supabase project and `OPENROUTER_API_KEY` secret are configured.
 - Platform administrator subscription dashboard with Normal, Pro, and Premium assignment, active/past-due/paused/cancelled status, and an optional expiry date.
 - Database and order-function checks that block expired or inactive restaurants and prevent restaurant users from changing their own subscription tier.
 - Pro/Premium gating for Razorpay setup; payment credentials continue to be stored server-side through the existing Edge Function.
@@ -23,13 +23,16 @@ Updated: 2026-12-24
 - Restaurant review collection, historical customer-driven suggestions, and fuller sales analytics.
 - Real multilingual translation and localized menu/assistant responses.
 - Restaurant onboarding and subscription purchase/renewal automation.
-- Production hosting and deployment-specific QR links. Current QR links use the development app scheme.
+- Razorpay customer checkout and server-side payment confirmation. The current customer action does not yet open Razorpay.
+- Production multilingual translation and localization of the menu and assistant responses.
+- Restaurant onboarding and subscription purchase/renewal automation.
 
 ## Cost choices
 
-- The menu assistant is local and does not call a paid model API.
+- The AI function uses OpenRouter's free model router; provider availability and free quotas can change. Without Supabase configuration the static demo uses its local menu matcher.
 - Subscription changes are managed manually by a platform administrator; the app does not charge subscription payments.
-- Supabase and Expo are external services. The repository has no configured paid plan, and this code adds no paid service requirement. Online payment providers can charge transaction fees if enabled.
+- GitHub Pages hosts the public demo. A Supabase project is needed for live backend and AI functions. OpenRouter currently documents a 50-request/day free-model allowance for accounts that have purchased under $10 in credits; free provider capacity can vary.
+- Online payment providers can charge transaction fees if enabled.
 
 ## Validation
 

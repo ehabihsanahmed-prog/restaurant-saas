@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { answerMenuQuestion } from '../lib/menuAssistant';
+import { askAiWaiter, type AiWaiterResult } from '../lib/aiWaiter';
 import type { MenuItem } from '../types/restaurant';
 import type { RestaurantTheme } from '../lib/themes';
 
@@ -14,13 +14,19 @@ const quickPrompts = ['Spicy under ₹350', 'Something mild', 'A drink'];
 
 export function AiWaiter({ menu, onAddToCart, theme }: Props) {
   const [question, setQuestion] = useState('');
-  const [reply, setReply] = useState<ReturnType<typeof answerMenuQuestion> | null>(null);
+  const [reply, setReply] = useState<AiWaiterResult | null>(null);
+  const [isAsking, setIsAsking] = useState(false);
 
-  const ask = (text = question) => {
+  const ask = async (text = question) => {
     const nextQuestion = text.trim();
-    if (!nextQuestion) return;
+    if (!nextQuestion || isAsking) return;
     setQuestion(nextQuestion);
-    setReply(answerMenuQuestion(nextQuestion, menu));
+    setIsAsking(true);
+    try {
+      setReply(await askAiWaiter(nextQuestion, menu));
+    } finally {
+      setIsAsking(false);
+    }
   };
 
   return (
@@ -52,8 +58,8 @@ export function AiWaiter({ menu, onAddToCart, theme }: Props) {
           style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
           value={question}
         />
-        <Pressable accessibilityLabel="Send question" onPress={() => ask()} style={[styles.sendButton, { backgroundColor: theme.accent }]}>
-          <Text style={[styles.sendText, { color: theme.accentText }]}>Ask</Text>
+        <Pressable accessibilityLabel="Send question" onPress={() => void ask()} style={[styles.sendButton, { backgroundColor: theme.accent }]}>
+          <Text style={[styles.sendText, { color: theme.accentText }]}>{isAsking ? 'Thinking…' : 'Ask'}</Text>
         </Pressable>
       </View>
 
@@ -74,7 +80,7 @@ export function AiWaiter({ menu, onAddToCart, theme }: Props) {
           ))}
         </View>
       ) : null}
-      <Text style={[styles.localNote, { color: theme.muted }]}>Menu-based suggestions · works without an AI API</Text>
+      <Text style={[styles.localNote, { color: theme.muted }]}>{reply?.source === 'ai' ? 'AI answer · based on this restaurant menu' : 'Offline demo suggestions · connect the free AI service for open-ended answers'}</Text>
     </View>
   );
 }

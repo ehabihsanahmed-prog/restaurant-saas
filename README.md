@@ -42,7 +42,16 @@ The app falls back to sample menu data until the environment values and database
 
 ## AI waiter
 
-The customer menu includes a local menu assistant. It recommends dishes by price and menu text, and runs without an external AI provider or usage fees. It does not verify allergens, translate menu content, or use kitchen availability and customer history yet. Customers are told to check dietary needs with restaurant staff.
+The customer menu uses the `ai-waiter` Supabase Edge Function when Supabase is configured. It sends the customer's question and available menu fields to OpenRouter's free model router; the API key stays in a Supabase server secret. Free model availability and limits are controlled by OpenRouter and can change. Their current free-model allowance is 50 requests per day and 20 per minute for accounts that have purchased under $10 in credits. If the function is not configured or the free service is unavailable, the app falls back to the offline menu matcher. The assistant cannot verify allergens or cross-contact; customers must check with restaurant staff.
+
+To connect it without putting an API key in the public web app:
+
+1. Create an OpenRouter account and an API key. This function requests the free model router, not a paid model.
+2. In your Supabase project, set the server-side key with `supabase secrets set OPENROUTER_API_KEY=your-key`.
+3. Deploy the function with `supabase functions deploy ai-waiter`.
+4. Build the web app with that Supabase project's URL and publishable key in the two `EXPO_PUBLIC_SUPABASE_*` environment variables.
+
+OpenRouter free model limits are documented at [OpenRouter API limits](https://openrouter.ai/docs/api-reference/limits). A public website needs a Supabase project and function deployment for the AI connection; GitHub Pages alone cannot safely hold the provider key.
 
 ## Subscription access
 
