@@ -28,6 +28,13 @@ Deno.serve(async (request) => {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: member } = await admin.from('restaurant_members').select('role').eq('restaurant_id', restaurantId).eq('user_id', user.id).maybeSingle();
     if (!member || !['owner', 'manager'].includes(member.role)) return Response.json({ error: 'You do not have permission to configure this restaurant.' }, { status: 403, headers: corsHeaders });
+    const { data: restaurant } = await admin.from('restaurants').select('subscription_tier, subscription_status, subscription_expires_at').eq('id', restaurantId).maybeSingle();
+    if (!restaurant || restaurant.subscription_status !== 'active' || (restaurant.subscription_expires_at && new Date(restaurant.subscription_expires_at).getTime() <= Date.now())) {
+      return Response.json({ error: 'This restaurant’s subscription is not active.' }, { status: 403, headers: corsHeaders });
+    }
+    if (!['pro', 'premium'].includes(restaurant.subscription_tier)) {
+      return Response.json({ error: 'Razorpay is available on the Pro and Premium plans.' }, { status: 403, headers: corsHeaders });
+    }
     const verification = await fetch('https://api.razorpay.com/v1/payments?count=1', { headers: { Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` } });
     if (!verification.ok) return Response.json({ error: 'Razorpay rejected these keys. Check whether you pasted Test or Live keys correctly.' }, { status: 400, headers: corsHeaders });
     const { error: saveError } = await admin.from('restaurant_razorpay_accounts').upsert({ restaurant_id: restaurantId, razorpay_key_id: keyId, razorpay_secret_encrypted: await encryptSecret(keySecret), mode: keyId.startsWith('rzp_test_') ? 'test' : 'live', is_configured: true, updated_at: new Date().toISOString() });

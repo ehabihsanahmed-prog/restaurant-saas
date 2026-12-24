@@ -14,6 +14,8 @@ export type PublicTableContext = {
   tableNumber: string;
   acceptsRazorpay: boolean;
   acceptsPayAtCounter: boolean;
+  subscriptionTier: 'normal' | 'pro' | 'premium';
+  subscriptionStatus: 'active' | 'past_due' | 'paused' | 'cancelled';
 };
 
 export type CustomerOrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'cancelled';
@@ -55,6 +57,8 @@ export async function getPublicTableContext(tableCode: string): Promise<PublicTa
     tableNumber: data[0].table_number,
     acceptsRazorpay: data[0].accepts_razorpay,
     acceptsPayAtCounter: data[0].accepts_pay_at_counter,
+    subscriptionTier: data[0].subscription_tier,
+    subscriptionStatus: data[0].subscription_status,
   };
 }
 

@@ -4,6 +4,7 @@ export type MenuItem = {
   description: string;
   price: number;
   category: string;
+  isAvailable?: boolean;
 };
 
 export type CartItem = MenuItem & {

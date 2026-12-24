@@ -14,7 +14,7 @@ An Expo and TypeScript restaurant ordering app. The current customer flow is men
 2. In Supabase SQL Editor, run `supabase/schema.sql`.
 3. Copy `.env.example` to `.env` and add your project URL and publishable anon key.
 4. Add a restaurant, a dining table, and menu items in Supabase.
-5. Create a QR code containing `restaurant-saas://menu?table=<public_code>`. The app reads the table code from that link automatically.
+5. Apply the migrations in `supabase/migrations` in filename order. The app uses a table-specific QR link to load the matching restaurant menu.
 
 The app falls back to sample menu data until the environment values and database records are ready.
 
@@ -29,7 +29,22 @@ The app falls back to sample menu data until the environment values and database
 - The confirmation screen refreshes the order status while it is open.
 - A customer’s current order is remembered on the device after an app refresh.
 
-Payment and the staff kitchen dashboard are the next MVP features.
+## AI waiter
+
+The customer menu includes a local menu assistant. It recommends dishes by price and menu text, and runs without an external AI provider or usage fees. It does not verify allergens, translate menu content, or use kitchen availability and customer history yet. Customers are told to check dietary needs with restaurant staff.
+
+## Subscription access
+
+Restaurant plans are assigned by a platform administrator at `?mode=platform-admin`. The controls support Normal, Pro, and Premium plans, account status, and an optional expiry date. Paused, cancelled, and expired accounts lose staff data access and customer ordering access. Normal includes the menu, table QR flow, and menu assistant; Pro and Premium can enable the Razorpay option. Actual online checkout and recurring SaaS subscription billing are not implemented, so this app does not charge a restaurant for its plan.
+
+To provision the first platform administrator, create a password-based Supabase Auth account, then run this once in the Supabase SQL Editor using that account's Auth user ID:
+
+```sql
+insert into public.platform_admins (user_id)
+values ('00000000-0000-0000-0000-000000000000');
+```
+
+Replace the UUID with the new admin's `auth.users.id`. The app cannot promote users to platform admin. All cross-restaurant list and plan writes go through administrator-checked database functions; restaurant membership cannot grant those permissions.
 
 ## Kitchen dashboard (staff)
 
@@ -63,7 +78,7 @@ The current development QR uses the app’s `restaurant-saas://` link. Before pu
 
 ## Manage tables and menu items
 
-Staff open `http://localhost:8081/?mode=manage` to see their order summary and recent orders, add tables, and add menu items. Adding a table creates a new unique table code automatically; it then appears in the QR manager as its own QR code.
+Staff open `http://localhost:8081/?mode=manage` to see their order summary and recent orders, add tables, add menu items, and edit or hide existing dishes. Adding a table creates a new unique table code automatically; it then appears in the QR manager as its own QR code.
 
 ## Payment options
 

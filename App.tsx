@@ -8,7 +8,10 @@ import { KitchenDashboard } from './src/components/KitchenDashboard';
 import { TableQrCodeScreen } from './src/components/TableQrCodeScreen';
 import { TableQrManager } from './src/components/TableQrManager';
 import { RestaurantManager } from './src/components/RestaurantManager';
+import { AiWaiter } from './src/components/AiWaiter';
+import { PlatformAdminDashboard } from './src/components/PlatformAdminDashboard';
 import type { CartItem, MenuItem } from './src/types/restaurant';
+import { isSupabaseConfigured } from './src/lib/supabase';
 
 const FALLBACK_TABLE_CODE = 'saffron-table-07';
 const FALLBACK_RESTAURANT_NAME = 'Saffron House';
@@ -48,6 +51,7 @@ export default function App() {
   const [tableNumber, setTableNumber] = useState(FALLBACK_TABLE_NUMBER);
   const [acceptsRazorpay, setAcceptsRazorpay] = useState(false);
   const [acceptsPayAtCounter, setAcceptsPayAtCounter] = useState(true);
+  const [subscriptionTier, setSubscriptionTier] = useState<'normal' | 'pro' | 'premium'>('normal');
   const [paymentMethod, setPaymentMethod] = useState<'counter' | 'razorpay'>('counter');
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -56,15 +60,14 @@ export default function App() {
   const [customerOrderStatus, setCustomerOrderStatus] = useState<CustomerOrderStatus>('pending');
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(20);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [isRestaurantUnavailable, setIsRestaurantUnavailable] = useState(false);
   const linkedUrl = Linking.useLinkingURL();
   const tableCode = getTableCodeFromUrl(linkedUrl);
   const mode = Linking.parse(linkedUrl ?? '').queryParams?.mode;
 
   useEffect(() => {
     getPublicMenu(tableCode).then((databaseMenu) => {
-      if (databaseMenu && databaseMenu.length > 0) {
-        setMenu(databaseMenu);
-      }
+      if (databaseMenu) setMenu(databaseMenu);
     });
     getPublicTableContext(tableCode).then((context) => {
       if (context) {
@@ -72,7 +75,11 @@ export default function App() {
         setTableNumber(context.tableNumber);
         setAcceptsRazorpay(context.acceptsRazorpay);
         setAcceptsPayAtCounter(context.acceptsPayAtCounter);
+        setSubscriptionTier(context.subscriptionTier);
         setPaymentMethod(context.acceptsPayAtCounter ? 'counter' : 'razorpay');
+        setIsRestaurantUnavailable(context.subscriptionStatus !== 'active');
+      } else if (isSupabaseConfigured) {
+        setIsRestaurantUnavailable(true);
       }
     });
   }, [tableCode]);
@@ -101,7 +108,7 @@ export default function App() {
       const status = await getCustomerOrderStatus(activeOrderId, sessionId);
       if (status) {
         setCustomerOrderStatus(status.status);
-        setEstimatedMinutes(status.estimated_minutes);
+        setEstimatedMinutes(subscriptionTier === 'normal' ? null : status.estimated_minutes);
         if (status.status === 'served' || status.status === 'cancelled') {
           await AsyncStorage.removeItem(ACTIVE_ORDER_KEY);
         }
@@ -111,7 +118,7 @@ export default function App() {
     refreshOrderStatus();
     const timer = setInterval(refreshOrderStatus, 10_000);
     return () => clearInterval(timer);
-  }, [activeOrderId, sessionId]);
+  }, [activeOrderId, sessionId, subscriptionTier]);
 
   const addToCart = (menuItem: MenuItem) => {
     setCart((currentCart) => {
@@ -144,7 +151,7 @@ export default function App() {
     if (cart.length === 0 || isSubmittingOrder || !sessionId) return;
 
     if (paymentMethod === 'razorpay') {
-      setOrderError('This restaurant needs to finish its secure Razorpay key setup before it can accept online payments. Please choose Pay at counter for now.');
+      setOrderError('Online checkout is not connected in this app version yet. Please choose Pay at counter.');
       return;
     }
 
@@ -162,7 +169,7 @@ export default function App() {
     setIsViewingOrder(true);
     await AsyncStorage.setItem(ACTIVE_ORDER_KEY, result.orderId);
     setCustomerOrderStatus('pending');
-    setEstimatedMinutes(20);
+    setEstimatedMinutes(null);
     setCart([]);
     setOrderNote('');
   };
@@ -171,6 +178,15 @@ export default function App() {
   if (mode === 'qr') return <TableQrCodeScreen tableCode={tableCode} />;
   if (mode === 'qr-manager') return <TableQrManager />;
   if (mode === 'manage') return <RestaurantManager />;
+  if (mode === 'platform-admin') return <PlatformAdminDashboard />;
+
+  if (isRestaurantUnavailable) return (
+    <View style={styles.unavailableScreen}>
+      <Text style={styles.confirmationEmoji}>🍽️</Text>
+      <Text style={styles.confirmationTitle}>Menu temporarily unavailable</Text>
+      <Text style={styles.confirmationText}>This restaurant’s ordering access is paused. Please check with the restaurant team.</Text>
+    </View>
+  );
 
   return (
     <View style={styles.app}>
@@ -185,7 +201,7 @@ export default function App() {
             <Text style={styles.orderNumber}>#{activeOrderId.slice(0, 8).toUpperCase()}</Text>
           </View>
           <View style={styles.statusPill}><Text style={styles.statusPillText}>{customerOrderStatus === 'pending' ? 'Kitchen notified' : customerOrderStatus.replace('_', ' ')}</Text></View>
-          {estimatedMinutes ? <Text style={styles.estimate}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
+          {subscriptionTier !== 'normal' && estimatedMinutes ? <Text style={styles.estimate}>Estimated preparation: about {estimatedMinutes} minutes</Text> : null}
           <Pressable style={styles.newOrderButton} onPress={() => { setIsViewingOrder(false); setIsReviewingOrder(false); }}>
             <Text style={styles.newOrderButtonText}>Back to menu</Text>
           </Pressable>
@@ -278,6 +294,8 @@ export default function App() {
             <View style={styles.aiPill}><Text style={styles.aiPillText}>AI picks</Text></View>
           </View>
 
+          <AiWaiter menu={menu} onAddToCart={addToCart} />
+
           {menu.map((item) => (
             <Pressable key={item.id} style={styles.menuCard} onPress={() => addToCart(item)}>
               <View style={styles.dishImage}><Text style={styles.dishEmoji}>{item.category === 'Starters' ? '🔥' : '🍛'}</Text></View>
@@ -307,6 +325,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: '#FFF9F3' },
+  unavailableScreen: { alignItems: 'center', backgroundColor: '#FFF9F3', flex: 1, justifyContent: 'center', padding: 28 },
   content: { paddingBottom: 100 },
   orderContent: { paddingBottom: 112 },
   orderHeader: { backgroundColor: '#183C35', paddingHorizontal: 24, paddingTop: 66, paddingBottom: 32 },
